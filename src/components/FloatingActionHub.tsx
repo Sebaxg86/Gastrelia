@@ -114,13 +114,14 @@ export function FloatingActionHub() {
     addNote,
   } = useGastrelia();
 
-  const { filterConfig } = useFloatingFilter();
+  const { filterConfig, hideDock } = useFloatingFilter();
 
   const [openMenu, setOpenMenu] = useState<"none" | "add" | "filter">("none");
   const menuOpen = openMenu === "add";
   const filterOpen = openMenu === "filter";
   const anyOverlayOpen = openMenu !== "none";
   const [activeModal, setActiveModal] = useState<FabActionId | null>(null);
+  const dockHidden = hideDock || activeModal !== null;
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
 
   // Form states for lightweight inline modals
@@ -253,11 +254,15 @@ export function FloatingActionHub() {
       />
 
       {/* Persistent Floating Dock (+ Button & Contextual White Filter Button) */}
-      <div className="fixed bottom-20 right-5 lg:bottom-7 lg:right-auto lg:left-[calc(50%+8rem)] lg:-translate-x-1/2 z-50 flex flex-col items-end lg:items-center pointer-events-none">
+      <div
+        className={`fixed bottom-20 right-5 lg:bottom-7 lg:right-auto lg:left-[calc(50%+8rem)] lg:-translate-x-1/2 z-50 flex flex-col items-end lg:items-center pointer-events-none transition-all duration-300 ease-out ${
+          dockHidden ? "opacity-0 scale-90 translate-y-3" : "opacity-100 scale-100 translate-y-0"
+        }`}
+      >
         {/* Speed Dial Items (Add Mode) */}
         <div
           className={`mb-4 flex flex-col items-end lg:items-center gap-2.5 transition-all duration-300 ${
-            menuOpen ? "pointer-events-auto" : "pointer-events-none"
+            menuOpen && !dockHidden ? "pointer-events-auto" : "pointer-events-none"
           } ${filterOpen ? "hidden" : ""}`}
         >
           {orderedActions.map((action, idx) => {
@@ -302,11 +307,11 @@ export function FloatingActionHub() {
           })}
         </div>
 
-        {/* Speed Dial Items (Filter Mode — same smooth animation!) */}
+        {/* Speed Dial Items (Filter Mode — with semantic color dots!) */}
         {filterConfig && (
           <div
             className={`mb-4 flex flex-col items-end lg:items-center gap-2.5 transition-all duration-300 ${
-              filterOpen ? "pointer-events-auto" : "pointer-events-none"
+              filterOpen && !dockHidden ? "pointer-events-auto" : "pointer-events-none"
             } ${menuOpen ? "hidden" : ""}`}
           >
             {filterConfig.options.map((opt, idx) => {
@@ -323,7 +328,7 @@ export function FloatingActionHub() {
                     setOpenMenu("none");
                   }}
                   style={{ transitionDelay: `${delayMs}ms` }}
-                  className={`flex items-center gap-2.5 pl-4 pr-3 h-11 rounded-full border shadow-lg transition-all duration-250 ease-out active:scale-95 ${
+                  className={`flex items-center gap-2.5 pl-3.5 pr-3 h-11 rounded-full border shadow-lg transition-all duration-250 ease-out active:scale-95 ${
                     isSelected
                       ? "bg-slate-900 text-white border-slate-800 shadow-slate-900/25"
                       : "bg-white text-slate-800 border-slate-200/90 shadow-slate-900/10 hover:bg-slate-50"
@@ -333,6 +338,11 @@ export function FloatingActionHub() {
                       : "opacity-0 translate-y-4 scale-95"
                   }`}
                 >
+                  <span
+                    className={`h-2.5 w-2.5 rounded-full shrink-0 ${
+                      opt.dotClass ?? "bg-slate-400"
+                    }`}
+                  />
                   <span className="text-xs font-medium whitespace-nowrap">
                     {opt.label}
                   </span>
@@ -351,10 +361,20 @@ export function FloatingActionHub() {
           </div>
         )}
 
-        {/* Buttons Row: Big (+) + White Filter Button on its right */}
-        <div className="flex items-center gap-3.5 pointer-events-auto">
-          {/* Main Floating Button with Large Radial Blur Aura Underneath */}
-          <div className="relative">
+        {/* Buttons Row: Active button glides to center, inactive button smoothly collapses */}
+        <div
+          className={`flex items-center justify-center ${
+            dockHidden ? "pointer-events-none" : "pointer-events-auto"
+          }`}
+        >
+          {/* Main Floating (+) Button */}
+          <div
+            className={`relative flex items-center justify-center transition-all duration-300 ease-out ${
+              filterOpen
+                ? "w-0 opacity-0 scale-0 pointer-events-none overflow-hidden"
+                : "w-16 lg:w-[72px] opacity-100 scale-100"
+            }`}
+          >
             <div
               aria-hidden="true"
               className={`pointer-events-none absolute -inset-7 lg:-inset-10 rounded-full blur-2xl transition-all duration-300 ${
@@ -372,7 +392,7 @@ export function FloatingActionHub() {
               }
               aria-label={menuOpen ? "Cerrar menú rápido" : "Añadir cualquier cosa"}
               aria-expanded={menuOpen}
-              className={`relative h-16 w-16 lg:h-[72px] lg:w-[72px] rounded-full text-white shadow-2xl ring-1 ring-white/20 flex items-center justify-center transition-all duration-300 ease-out hover:scale-105 active:scale-95 ${
+              className={`relative h-16 w-16 lg:h-[72px] lg:w-[72px] rounded-full text-white shadow-2xl ring-1 ring-white/20 flex items-center justify-center transition-all duration-300 ease-out hover:scale-105 active:scale-95 shrink-0 ${
                 menuOpen
                   ? "bg-indigo-600 shadow-indigo-600/35"
                   : "bg-slate-900 shadow-slate-900/35 hover:bg-slate-800"
@@ -386,15 +406,32 @@ export function FloatingActionHub() {
             </button>
           </div>
 
-          {/* White Contextual Filter Button (to the right of +) */}
+          {/* Smooth animated gap between the two buttons */}
           {filterConfig && (
-            <div className="relative">
+            <div
+              className={`transition-all duration-300 ease-out ${
+                anyOverlayOpen ? "w-0" : "w-3.5"
+              }`}
+            />
+          )}
+
+          {/* White Contextual Filter Button */}
+          {filterConfig && (
+            <div
+              className={`relative flex items-center justify-center transition-all duration-300 ease-out ${
+                menuOpen
+                  ? "w-0 opacity-0 scale-0 pointer-events-none overflow-hidden"
+                  : "w-14 lg:w-16 opacity-100 scale-100"
+              }`}
+            >
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute -inset-5 lg:-inset-7 rounded-full blur-xl opacity-75"
+                className={`pointer-events-none absolute -inset-5 lg:-inset-8 rounded-full blur-xl transition-all duration-300 ${
+                  filterOpen ? "opacity-95 scale-110" : "opacity-75 scale-100"
+                }`}
                 style={{
                   background:
-                    "radial-gradient(circle, rgba(148,163,184,0.35) 0%, rgba(15,23,42,0.12) 48%, rgba(15,23,42,0) 72%)",
+                    "radial-gradient(circle, rgba(148,163,184,0.38) 0%, rgba(15,23,42,0.14) 48%, rgba(15,23,42,0) 72%)",
                 }}
               />
               <button
@@ -404,7 +441,7 @@ export function FloatingActionHub() {
                 }
                 aria-label={filterConfig.title}
                 aria-expanded={filterOpen}
-                className={`relative h-14 w-14 lg:h-16 lg:w-16 rounded-full border shadow-xl flex items-center justify-center transition-all duration-300 ease-out hover:scale-105 active:scale-95 ${
+                className={`relative h-14 w-14 lg:h-16 lg:w-16 rounded-full border shadow-xl flex items-center justify-center transition-all duration-300 ease-out hover:scale-105 active:scale-95 shrink-0 ${
                   filterOpen
                     ? "bg-indigo-600 text-white border-indigo-500 shadow-indigo-600/30"
                     : "bg-white text-slate-800 border-slate-200/90 shadow-slate-900/15 hover:bg-slate-50"
@@ -415,7 +452,6 @@ export function FloatingActionHub() {
                 ) : (
                   <SlidersHorizontal className="h-5 w-5 lg:h-6 lg:w-6 stroke-[2]" />
                 )}
-                {/* Active filter indicator dot */}
                 {!filterOpen && filterConfig.value !== "all" && (
                   <span className="absolute top-2.5 right-2.5 h-2.5 w-2.5 rounded-full bg-indigo-600 ring-2 ring-white" />
                 )}
@@ -440,7 +476,7 @@ export function FloatingActionHub() {
         activeModal !== "order" &&
         activeModal !== "recipe" && (
           <div
-            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/45 backdrop-blur-sm p-0 sm:p-4"
+            className="fixed inset-0 lg:pl-64 z-50 flex items-end sm:items-center justify-center bg-slate-950/45 backdrop-blur-md p-0 sm:p-4"
             onClick={() => setActiveModal(null)}
           >
             <div

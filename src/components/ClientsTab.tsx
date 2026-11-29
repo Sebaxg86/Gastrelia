@@ -1,9 +1,8 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Search,
-  Plus,
   MessageCircle,
   Phone,
   Edit3,
@@ -11,11 +10,13 @@ import {
   X,
 } from "lucide-react";
 import { useGastrelia } from "@/lib/store";
+import { useFloatingFilter } from "@/lib/floating-filter";
 import { buildWhatsAppUrl, formatMXN, type Client } from "@/types/gastrelia";
 
 export function ClientsTab() {
   const { clients, orders, addClient, updateClient, deleteClient } =
     useGastrelia();
+  const { setHideDock } = useFloatingFilter();
 
   const [search, setSearch] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
@@ -27,15 +28,10 @@ export function ClientsTab() {
   const [dietaryNotes, setDietaryNotes] = useState("");
   const [notes, setNotes] = useState("");
 
-  const openCreate = () => {
-    setEditing(null);
-    setName("");
-    setPhone("");
-    setAddress("");
-    setDietaryNotes("");
-    setNotes("");
-    setModalOpen(true);
-  };
+  useEffect(() => {
+    setHideDock(modalOpen);
+    return () => setHideDock(false);
+  }, [modalOpen, setHideDock]);
 
   const openEdit = (c: Client) => {
     setEditing(c);
@@ -76,25 +72,15 @@ export function ClientsTab() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col sm:flex-row justify-between gap-2">
-        <div className="relative flex-1 max-w-sm">
-          <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar cliente..."
-            className="w-full h-9 pl-8 pr-3 rounded-lg bg-white border border-slate-200 text-xs"
-          />
-        </div>
-        <button
-          type="button"
-          onClick={openCreate}
-          className="h-9 px-3.5 rounded-lg bg-slate-900 text-white text-xs font-medium inline-flex items-center justify-center gap-1.5 hover:bg-slate-800 shrink-0"
-        >
-          <Plus className="h-3.5 w-3.5" />
-          Nuevo cliente
-        </button>
+      <div className="relative w-full">
+        <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+        <input
+          type="text"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Buscar cliente..."
+          className="w-full h-9 pl-8 pr-3 rounded-lg bg-white border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500"
+        />
       </div>
 
       <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
@@ -198,7 +184,7 @@ export function ClientsTab() {
 
       {modalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-xs p-0 sm:p-4"
+          className="fixed inset-0 lg:pl-64 z-50 flex items-end sm:items-center justify-center bg-slate-950/45 backdrop-blur-md p-0 sm:p-4"
           onClick={() => setModalOpen(false)}
         >
           <div

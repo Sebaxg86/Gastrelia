@@ -33,11 +33,21 @@ const STATUS_FLOW: OrderStatus[] = [
   "delivered",
 ];
 
+const STATUS_DOT_MAP: Record<OrderStatus, string> = {
+  quoted: "bg-stone-400",
+  confirmed: "bg-blue-500",
+  preparing: "bg-amber-500",
+  ready: "bg-purple-500",
+  delivered: "bg-emerald-500",
+  cancelled: "bg-rose-500",
+};
+
 const STATUS_FILTER_OPTIONS = [
-  { value: "all", label: "Todos los pedidos" },
+  { value: "all", label: "Todos los pedidos", dotClass: "bg-slate-400" },
   ...(Object.keys(ORDER_STATUS_META) as OrderStatus[]).map((st) => ({
     value: st,
     label: ORDER_STATUS_META[st].label,
+    dotClass: STATUS_DOT_MAP[st],
   })),
 ];
 
@@ -54,7 +64,7 @@ export default function PedidosPage() {
     deleteOrderPayment,
   } = useGastrelia();
 
-  const { setFilterConfig } = useFloatingFilter();
+  const { setFilterConfig, setHideDock } = useFloatingFilter();
 
   const [tab, setTab] = useState<"orders" | "clients">("orders");
   const [statusFilter, setStatusFilter] = useState<string>("all");
@@ -84,6 +94,12 @@ export default function PedidosPage() {
     }
     return () => setFilterConfig(null);
   }, [tab, statusFilter, setFilterConfig]);
+
+  // Hide floating dock whenever detail or edit modal is open
+  useEffect(() => {
+    setHideDock(detailOpen || editModalOpen);
+    return () => setHideDock(false);
+  }, [detailOpen, editModalOpen, setHideDock]);
 
   // Close detail modal on Escape
   useEffect(() => {
@@ -270,20 +286,22 @@ export default function PedidosPage() {
         {tab === "clients" ? (
           <ClientsTab />
         ) : (
-          /* Full-Width Clean Orders Table */
+          /* Full-Width Clean Orders Table — fits 100% inside iPad Landscape safe area */
           <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50 border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500">
                   <tr>
-                    <th className="py-3 px-4 font-semibold">Cliente</th>
-                    <th className="py-3 px-3 font-semibold hidden md:table-cell">
+                    <th className="py-3 pl-4 pr-2 font-semibold">Cliente</th>
+                    <th className="py-3 px-2 font-semibold hidden md:table-cell">
                       Platillos
                     </th>
-                    <th className="py-3 px-3 font-semibold">Entrega</th>
-                    <th className="py-3 px-3 font-semibold">Estado</th>
-                    <th className="py-3 px-3 font-semibold text-right">Total</th>
-                    <th className="py-3 px-4 font-semibold text-right">Saldo</th>
+                    <th className="py-3 px-2 font-semibold">Entrega</th>
+                    <th className="py-3 px-2 font-semibold">Estado</th>
+                    <th className="py-3 px-2 font-semibold text-right">Total</th>
+                    <th className="py-3 pl-2 pr-4 font-semibold text-right">
+                      Saldo
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -297,34 +315,40 @@ export default function PedidosPage() {
                       <tr
                         key={ord.id}
                         onClick={() => openOrderDetail(ord)}
-                        className="cursor-pointer hover:bg-slate-50 active:bg-indigo-50/50 transition"
+                        className="cursor-pointer hover:bg-slate-50 active:bg-indigo-50/50 transition align-top"
                       >
-                        <td className="py-3.5 px-4 font-medium text-slate-900">
+                        <td className="py-3 pl-4 pr-2 font-medium text-slate-900 leading-snug max-w-[150px]">
                           {cli?.name ?? "Cliente"}
                         </td>
-                        <td className="py-3.5 px-3 text-slate-500 hidden md:table-cell max-w-[260px] truncate">
+                        <td className="py-3 px-2 text-slate-500 hidden md:table-cell leading-snug whitespace-normal break-words max-w-[210px]">
                           {ord.items
                             .map((it) => `${it.quantity}× ${getItemLabel(it)}`)
                             .join(", ")}
                         </td>
-                        <td className="py-3.5 px-3 text-slate-600 whitespace-nowrap">
-                          {ord.deliveryDate
-                            ? formatShortDate(ord.deliveryDate)
-                            : "—"}
-                          {ord.deliveryTime ? ` · ${ord.deliveryTime}` : ""}
+                        <td className="py-3 px-2 text-slate-600 whitespace-nowrap leading-snug">
+                          <p>
+                            {ord.deliveryDate
+                              ? formatShortDate(ord.deliveryDate)
+                              : "—"}
+                          </p>
+                          {ord.deliveryTime && (
+                            <p className="text-[11px] text-slate-400">
+                              {ord.deliveryTime}
+                            </p>
+                          )}
                         </td>
-                        <td className="py-3.5 px-3">
+                        <td className="py-3 px-2 whitespace-nowrap">
                           <span
                             className={`inline-block text-[10px] font-semibold px-2 py-0.5 rounded border ${meta.colorClass}`}
                           >
                             {meta.label}
                           </span>
                         </td>
-                        <td className="py-3.5 px-3 text-right font-semibold text-slate-900 tabular-nums whitespace-nowrap">
+                        <td className="py-3 px-2 text-right font-semibold text-slate-900 tabular-nums whitespace-nowrap">
                           {formatMXN(ord.totalAmount)}
                         </td>
                         <td
-                          className={`py-3.5 px-4 text-right font-semibold tabular-nums whitespace-nowrap ${
+                          className={`py-3 pl-2 pr-4 text-right font-semibold tabular-nums whitespace-nowrap ${
                             balance === 0 ? "text-emerald-600" : "text-rose-600"
                           }`}
                         >
@@ -351,11 +375,11 @@ export default function PedidosPage() {
         )}
       </div>
 
-      {/* Animated Full-Screen Frosted Blur Order Detail Modal */}
+      {/* Animated Full-Screen Frosted Blur Order Detail Modal (centered over safe workspace) */}
       <div
         onClick={closeOrderDetail}
         aria-hidden={!detailOpen}
-        className={`fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 transition-all duration-300 ease-out ${
+        className={`fixed inset-0 lg:pl-64 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 transition-all duration-300 ease-out ${
           detailOpen
             ? "opacity-100 backdrop-blur-md bg-slate-950/35 pointer-events-auto"
             : "opacity-0 backdrop-blur-none bg-slate-950/0 pointer-events-none"

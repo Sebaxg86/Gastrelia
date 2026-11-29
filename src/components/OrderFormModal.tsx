@@ -220,7 +220,7 @@ export function OrderFormModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-xs p-0 sm:p-4"
+      className="fixed inset-0 lg:pl-64 z-50 flex items-end sm:items-center justify-center bg-slate-950/45 backdrop-blur-md p-0 sm:p-4"
       onClick={onClose}
     >
       <div

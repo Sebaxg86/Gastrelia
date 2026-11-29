@@ -5,6 +5,7 @@ import React, { createContext, useCallback, useContext, useState } from "react";
 export interface FloatingFilterOption {
   value: string;
   label: string;
+  dotClass?: string;
 }
 
 export interface FloatingFilterConfig {
@@ -17,11 +18,15 @@ export interface FloatingFilterConfig {
 interface FloatingFilterContextValue {
   filterConfig: FloatingFilterConfig | null;
   setFilterConfig: (config: FloatingFilterConfig | null) => void;
+  hideDock: boolean;
+  setHideDock: (hidden: boolean) => void;
 }
 
 const FloatingFilterContext = createContext<FloatingFilterContextValue>({
   filterConfig: null,
   setFilterConfig: () => {},
+  hideDock: false,
+  setHideDock: () => {},
 });
 
 export function FloatingFilterProvider({
@@ -31,13 +36,20 @@ export function FloatingFilterProvider({
 }) {
   const [filterConfig, setFilterConfigState] =
     useState<FloatingFilterConfig | null>(null);
+  const [hideDock, setHideDockState] = useState(false);
 
   const setFilterConfig = useCallback((config: FloatingFilterConfig | null) => {
     setFilterConfigState(config);
   }, []);
 
+  const setHideDock = useCallback((hidden: boolean) => {
+    setHideDockState(hidden);
+  }, []);
+
   return (
-    <FloatingFilterContext.Provider value={{ filterConfig, setFilterConfig }}>
+    <FloatingFilterContext.Provider
+      value={{ filterConfig, setFilterConfig, hideDock, setHideDock }}
+    >
       {children}
     </FloatingFilterContext.Provider>
   );
