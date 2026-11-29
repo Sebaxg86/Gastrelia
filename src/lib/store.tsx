@@ -17,7 +17,29 @@ import {
   SEED_SEASONS,
   SEED_SUPPLIERS,
 } from "@/lib/seed-data";
-import { isSupabaseConfigured } from "@/lib/supabase";
+import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase";
+import {
+  fetchAllFromSupabase,
+  sbDeleteIngredient,
+  sbDeleteNote,
+  sbDeletePackage,
+  sbDeletePriceEntry,
+  sbDeleteRecipe,
+  sbDeleteSeason,
+  sbDeleteSupplier,
+  sbInsertIngredient,
+  sbInsertNote,
+  sbInsertPriceEntry,
+  sbInsertSeason,
+  sbInsertSupplier,
+  sbUpdateIngredient,
+  sbUpdateNote,
+  sbUpdateSeason,
+  sbUpdateSupplier,
+  sbUpsertPackage,
+  sbUpsertRecipe,
+  seedRemoteDatabase,
+} from "@/lib/supabase-sync";
 import {
   calculateNormalizedUnitPrice,
   calculateSuggestedPrice,
@@ -151,11 +173,15 @@ const DEFAULT_STATE: GastreliaState = {
   packages: SEED_PACKAGES,
 };
 
-function makeId(prefix: string): string {
+function makeUuid(): string {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
-    return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
+    return crypto.randomUUID();
   }
-  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    const v = c === "x" ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
 }
 
 const GastreliaContext = createContext<GastreliaContextValue | null>(null);
@@ -164,37 +190,94 @@ export function GastreliaProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<GastreliaState>(DEFAULT_STATE);
   const [isHydrated, setIsHydrated] = useState(false);
 
-  // Hydrate from localStorage on mount (with migration from v1 if present)
+  // Hydrate from Supabase (if configured) or localStorage
   useEffect(() => {
-    try {
-      const rawV2 = window.localStorage.getItem(STORAGE_KEY);
-      const rawV1 = !rawV2 ? window.localStorage.getItem("gastrelia_state_v1") : null;
-      const raw = rawV2 ?? rawV1;
-      if (raw) {
-        const parsed = JSON.parse(raw) as Partial<GastreliaState>;
-        setState({
-          seasons: parsed.seasons?.length ? parsed.seasons : DEFAULT_STATE.seasons,
-          activeSeasonId:
-            parsed.activeSeasonId ??
-            parsed.seasons?.[0]?.id ??
-            DEFAULT_STATE.activeSeasonId,
-          suppliers: parsed.suppliers ?? DEFAULT_STATE.suppliers,
-          ingredients: parsed.ingredients ?? DEFAULT_STATE.ingredients,
-          prices: parsed.prices ?? DEFAULT_STATE.prices,
-          notes: parsed.notes ?? DEFAULT_STATE.notes,
-          recipes: parsed.recipes?.length ? parsed.recipes : DEFAULT_STATE.recipes,
-          packages: parsed.packages?.length ? parsed.packages : DEFAULT_STATE.packages,
-        });
+    let cancelled = false;
+
+    async function hydrate() {
+      const sb = getSupabaseClient();
+      if (sb) {
+        try {
+          let remote = await fetchAllFromSupabase(sb);
+          const isEmpty =
+            remote.seasons.length === 0 &&
+            remote.suppliers.length === 0 &&
+            remote.ingredients.length === 0;
+
+          if (isEmpty) {
+            remote = await seedRemoteDatabase(sb, {
+              seasons: SEED_SEASONS,
+              suppliers: SEED_SUPPLIERS,
+              ingredients: SEED_INGREDIENTS,
+              prices: SEED_PRICES,
+              notes: SEED_NOTES,
+              recipes: SEED_RECIPES,
+              packages: SEED_PACKAGES,
+            });
+          }
+
+          if (!cancelled) {
+            const preferredActive =
+              remote.seasons.find((s) => s.status === "active")?.id ??
+              remote.seasons[0]?.id ??
+              "";
+            setState({
+              ...remote,
+              activeSeasonId: preferredActive,
+            });
+            setIsHydrated(true);
+          }
+          return;
+        } catch (err) {
+          console.error("Error cargando datos desde Supabase:", err);
+        }
       }
-    } catch {
-      // Fallback to default seed data
-    } finally {
-      setIsHydrated(true);
+
+      // Fallback local mode
+      try {
+        const rawV2 = window.localStorage.getItem(STORAGE_KEY);
+        const rawV1 = !rawV2
+          ? window.localStorage.getItem("gastrelia_state_v1")
+          : null;
+        const raw = rawV2 ?? rawV1;
+        if (raw && !cancelled) {
+          const parsed = JSON.parse(raw) as Partial<GastreliaState>;
+          setState({
+            seasons: parsed.seasons?.length
+              ? parsed.seasons
+              : DEFAULT_STATE.seasons,
+            activeSeasonId:
+              parsed.activeSeasonId ??
+              parsed.seasons?.[0]?.id ??
+              DEFAULT_STATE.activeSeasonId,
+            suppliers: parsed.suppliers ?? DEFAULT_STATE.suppliers,
+            ingredients: parsed.ingredients ?? DEFAULT_STATE.ingredients,
+            prices: parsed.prices ?? DEFAULT_STATE.prices,
+            notes: parsed.notes ?? DEFAULT_STATE.notes,
+            recipes: parsed.recipes?.length
+              ? parsed.recipes
+              : DEFAULT_STATE.recipes,
+            packages: parsed.packages?.length
+              ? parsed.packages
+              : DEFAULT_STATE.packages,
+          });
+        }
+      } catch {
+        // Fallback to default seed data
+      } finally {
+        if (!cancelled) setIsHydrated(true);
+      }
     }
+
+    hydrate();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
+  // Persist to localStorage only in local mode
   useEffect(() => {
-    if (!isHydrated) return;
+    if (!isHydrated || isSupabaseConfigured) return;
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
@@ -210,7 +293,7 @@ export function GastreliaProvider({ children }: { children: React.ReactNode }) {
   const addSeason = useCallback((data: Omit<Season, "id" | "createdAt">) => {
     const created: Season = {
       ...data,
-      id: makeId("season"),
+      id: makeUuid(),
       createdAt: new Date().toISOString(),
     };
     setState((prev) => ({
@@ -218,6 +301,8 @@ export function GastreliaProvider({ children }: { children: React.ReactNode }) {
       seasons: [created, ...prev.seasons],
       activeSeasonId: data.status === "active" ? created.id : prev.activeSeasonId,
     }));
+    const sb = getSupabaseClient();
+    if (sb) void sbInsertSeason(sb, created);
     return created;
   }, []);
 
@@ -226,6 +311,8 @@ export function GastreliaProvider({ children }: { children: React.ReactNode }) {
       ...prev,
       seasons: prev.seasons.map((s) => (s.id === id ? { ...s, ...patch } : s)),
     }));
+    const sb = getSupabaseClient();
+    if (sb) void sbUpdateSeason(sb, id, patch);
   }, []);
 
   const deleteSeason = useCallback((id: string) => {
@@ -240,16 +327,20 @@ export function GastreliaProvider({ children }: { children: React.ReactNode }) {
             : prev.activeSeasonId,
       };
     });
+    const sb = getSupabaseClient();
+    if (sb) void sbDeleteSeason(sb, id);
   }, []);
 
   // Suppliers
   const addSupplier = useCallback((data: Omit<Supplier, "id" | "createdAt">) => {
     const created: Supplier = {
       ...data,
-      id: makeId("sup"),
+      id: makeUuid(),
       createdAt: new Date().toISOString(),
     };
     setState((prev) => ({ ...prev, suppliers: [created, ...prev.suppliers] }));
+    const sb = getSupabaseClient();
+    if (sb) void sbInsertSupplier(sb, created);
     return created;
   }, []);
 
@@ -258,6 +349,8 @@ export function GastreliaProvider({ children }: { children: React.ReactNode }) {
       ...prev,
       suppliers: prev.suppliers.map((s) => (s.id === id ? { ...s, ...patch } : s)),
     }));
+    const sb = getSupabaseClient();
+    if (sb) void sbUpdateSupplier(sb, id, patch);
   }, []);
 
   const deleteSupplier = useCallback((id: string) => {
@@ -265,19 +358,23 @@ export function GastreliaProvider({ children }: { children: React.ReactNode }) {
       ...prev,
       suppliers: prev.suppliers.filter((s) => s.id !== id),
     }));
+    const sb = getSupabaseClient();
+    if (sb) void sbDeleteSupplier(sb, id);
   }, []);
 
   // Ingredients
   const addIngredient = useCallback((data: Omit<Ingredient, "id" | "createdAt">) => {
     const created: Ingredient = {
       ...data,
-      id: makeId("ing"),
+      id: makeUuid(),
       createdAt: new Date().toISOString(),
     };
     setState((prev) => ({
       ...prev,
       ingredients: [created, ...prev.ingredients],
     }));
+    const sb = getSupabaseClient();
+    if (sb) void sbInsertIngredient(sb, created);
     return created;
   }, []);
 
@@ -288,6 +385,8 @@ export function GastreliaProvider({ children }: { children: React.ReactNode }) {
         i.id === id ? { ...i, ...patch } : i
       ),
     }));
+    const sb = getSupabaseClient();
+    if (sb) void sbUpdateIngredient(sb, id, patch);
   }, []);
 
   const deleteIngredient = useCallback((id: string) => {
@@ -296,6 +395,8 @@ export function GastreliaProvider({ children }: { children: React.ReactNode }) {
       ingredients: prev.ingredients.filter((i) => i.id !== id),
       prices: prev.prices.filter((p) => p.ingredientId !== id),
     }));
+    const sb = getSupabaseClient();
+    if (sb) void sbDeleteIngredient(sb, id);
   }, []);
 
   // Prices
@@ -312,10 +413,12 @@ export function GastreliaProvider({ children }: { children: React.ReactNode }) {
       const created: PriceEntry = {
         ...data,
         unitPrice,
-        id: makeId("pr"),
+        id: makeUuid(),
         createdAt: new Date().toISOString(),
       };
       setState((prev) => ({ ...prev, prices: [created, ...prev.prices] }));
+      const sb = getSupabaseClient();
+      if (sb) void sbInsertPriceEntry(sb, created);
       return created;
     },
     [state.ingredients]
@@ -326,6 +429,8 @@ export function GastreliaProvider({ children }: { children: React.ReactNode }) {
       ...prev,
       prices: prev.prices.filter((p) => p.id !== id),
     }));
+    const sb = getSupabaseClient();
+    if (sb) void sbDeletePriceEntry(sb, id);
   }, []);
 
   const getIngredientPriceHistory = useCallback(
@@ -368,11 +473,13 @@ export function GastreliaProvider({ children }: { children: React.ReactNode }) {
       const now = new Date().toISOString();
       const created: NotebookEntry = {
         ...data,
-        id: makeId("note"),
+        id: makeUuid(),
         createdAt: now,
         updatedAt: now,
       };
       setState((prev) => ({ ...prev, notes: [created, ...prev.notes] }));
+      const sb = getSupabaseClient();
+      if (sb) void sbInsertNote(sb, created);
       return created;
     },
     []
@@ -385,6 +492,8 @@ export function GastreliaProvider({ children }: { children: React.ReactNode }) {
         n.id === id ? { ...n, ...patch, updatedAt: new Date().toISOString() } : n
       ),
     }));
+    const sb = getSupabaseClient();
+    if (sb) void sbUpdateNote(sb, id, patch);
   }, []);
 
   const deleteNote = useCallback((id: string) => {
@@ -392,6 +501,8 @@ export function GastreliaProvider({ children }: { children: React.ReactNode }) {
       ...prev,
       notes: prev.notes.filter((n) => n.id !== id),
     }));
+    const sb = getSupabaseClient();
+    if (sb) void sbDeleteNote(sb, id);
   }, []);
 
   // Recipes (Fase 2)
@@ -400,23 +511,30 @@ export function GastreliaProvider({ children }: { children: React.ReactNode }) {
       const now = new Date().toISOString();
       const created: Recipe = {
         ...data,
-        id: makeId("rec"),
+        id: makeUuid(),
         createdAt: now,
         updatedAt: now,
       };
       setState((prev) => ({ ...prev, recipes: [created, ...prev.recipes] }));
+      const sb = getSupabaseClient();
+      if (sb) void sbUpsertRecipe(sb, created);
       return created;
     },
     []
   );
 
   const updateRecipe = useCallback((id: string, patch: Partial<Recipe>) => {
+    let updatedFull: Recipe | null = null;
     setState((prev) => ({
       ...prev,
-      recipes: prev.recipes.map((r) =>
-        r.id === id ? { ...r, ...patch, updatedAt: new Date().toISOString() } : r
-      ),
+      recipes: prev.recipes.map((r) => {
+        if (r.id !== id) return r;
+        updatedFull = { ...r, ...patch, updatedAt: new Date().toISOString() };
+        return updatedFull;
+      }),
     }));
+    const sb = getSupabaseClient();
+    if (sb && updatedFull) void sbUpsertRecipe(sb, updatedFull);
   }, []);
 
   const deleteRecipe = useCallback((id: string) => {
@@ -424,6 +542,8 @@ export function GastreliaProvider({ children }: { children: React.ReactNode }) {
       ...prev,
       recipes: prev.recipes.filter((r) => r.id !== id),
     }));
+    const sb = getSupabaseClient();
+    if (sb) void sbDeleteRecipe(sb, id);
   }, []);
 
   const computeRecipeCostInternal = useCallback(
@@ -549,11 +669,13 @@ export function GastreliaProvider({ children }: { children: React.ReactNode }) {
       const now = new Date().toISOString();
       const created: ChristmasPackage = {
         ...data,
-        id: makeId("pkg"),
+        id: makeUuid(),
         createdAt: now,
         updatedAt: now,
       };
       setState((prev) => ({ ...prev, packages: [created, ...prev.packages] }));
+      const sb = getSupabaseClient();
+      if (sb) void sbUpsertPackage(sb, created);
       return created;
     },
     []
@@ -561,12 +683,17 @@ export function GastreliaProvider({ children }: { children: React.ReactNode }) {
 
   const updatePackage = useCallback(
     (id: string, patch: Partial<ChristmasPackage>) => {
+      let updatedFull: ChristmasPackage | null = null;
       setState((prev) => ({
         ...prev,
-        packages: prev.packages.map((p) =>
-          p.id === id ? { ...p, ...patch, updatedAt: new Date().toISOString() } : p
-        ),
+        packages: prev.packages.map((p) => {
+          if (p.id !== id) return p;
+          updatedFull = { ...p, ...patch, updatedAt: new Date().toISOString() };
+          return updatedFull;
+        }),
       }));
+      const sb = getSupabaseClient();
+      if (sb && updatedFull) void sbUpsertPackage(sb, updatedFull);
     },
     []
   );
@@ -576,6 +703,8 @@ export function GastreliaProvider({ children }: { children: React.ReactNode }) {
       ...prev,
       packages: prev.packages.filter((p) => p.id !== id),
     }));
+    const sb = getSupabaseClient();
+    if (sb) void sbDeletePackage(sb, id);
   }, []);
 
   const getPackageCostSummary = useCallback(
@@ -647,7 +776,13 @@ export function GastreliaProvider({ children }: { children: React.ReactNode }) {
         breakdown,
       };
     },
-    [state.packages, state.recipes, state.ingredients, getRecipeCostSummary, getIngredientPriceSummary]
+    [
+      state.packages,
+      state.recipes,
+      state.ingredients,
+      getRecipeCostSummary,
+      getIngredientPriceSummary,
+    ]
   );
 
   const resetDemoData = useCallback(() => {
@@ -660,7 +795,9 @@ export function GastreliaProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const activeSeason = useMemo(
-    () => state.seasons.find((s) => s.id === state.activeSeasonId) ?? state.seasons[0],
+    () =>
+      state.seasons.find((s) => s.id === state.activeSeasonId) ??
+      state.seasons[0],
     [state.seasons, state.activeSeasonId]
   );
 

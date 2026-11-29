@@ -1,0 +1,493 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type {
+  BaseUnit,
+  ChristmasPackage,
+  Ingredient,
+  IngredientCategory,
+  NotebookEntry,
+  PackageItem,
+  PriceEntry,
+  PriceEntryType,
+  Recipe,
+  RecipeCategory,
+  RecipeIngredientItem,
+  Season,
+  SeasonStatus,
+  Supplier,
+  SupplierCategory,
+} from "@/types/gastrelia";
+
+export interface FullRemoteData {
+  seasons: Season[];
+  suppliers: Supplier[];
+  ingredients: Ingredient[];
+  prices: PriceEntry[];
+  notes: NotebookEntry[];
+  recipes: Recipe[];
+  packages: ChristmasPackage[];
+}
+
+export async function fetchAllFromSupabase(
+  sb: SupabaseClient
+): Promise<FullRemoteData> {
+  const [
+    seasonsRes,
+    suppliersRes,
+    ingredientsRes,
+    pricesRes,
+    notesRes,
+    recipesRes,
+    recipeItemsRes,
+    packagesRes,
+    packageItemsRes,
+  ] = await Promise.all([
+    sb.from("seasons").select("*").order("year", { ascending: false }),
+    sb.from("suppliers").select("*").order("created_at", { ascending: false }),
+    sb.from("ingredients").select("*").order("created_at", { ascending: false }),
+    sb
+      .from("price_entries")
+      .select("*")
+      .order("recorded_at", { ascending: false }),
+    sb.from("notes").select("*").order("updated_at", { ascending: false }),
+    sb.from("recipes").select("*").order("created_at", { ascending: false }),
+    sb.from("recipe_ingredients").select("*"),
+    sb.from("packages").select("*").order("created_at", { ascending: false }),
+    sb.from("package_items").select("*"),
+  ]);
+
+  const seasons: Season[] = (seasonsRes.data ?? []).map((r) => ({
+    id: r.id,
+    name: r.name,
+    year: r.year,
+    startDate: r.start_date ?? undefined,
+    endDate: r.end_date ?? undefined,
+    status: r.status as SeasonStatus,
+    notes: r.notes ?? "",
+    createdAt: r.created_at,
+  }));
+
+  const suppliers: Supplier[] = (suppliersRes.data ?? []).map((r) => ({
+    id: r.id,
+    name: r.name,
+    category: r.category as SupplierCategory,
+    contactName: r.contact_name ?? "",
+    phone: r.phone ?? "",
+    whatsapp: r.whatsapp ?? "",
+    location: r.location ?? "",
+    hours: r.hours ?? "",
+    paymentMethods: r.payment_methods ?? "",
+    notes: r.notes ?? "",
+    isFavorite: Boolean(r.is_favorite),
+    createdAt: r.created_at,
+  }));
+
+  const ingredients: Ingredient[] = (ingredientsRes.data ?? []).map((r) => ({
+    id: r.id,
+    name: r.name,
+    category: r.category as IngredientCategory,
+    baseUnit: r.base_unit as BaseUnit,
+    preferredSupplierId: r.preferred_supplier_id ?? undefined,
+    notes: r.notes ?? "",
+    createdAt: r.created_at,
+  }));
+
+  const prices: PriceEntry[] = (pricesRes.data ?? []).map((r) => ({
+    id: r.id,
+    ingredientId: r.ingredient_id,
+    supplierId: r.supplier_id ?? undefined,
+    seasonId: r.season_id ?? undefined,
+    price: Number(r.price),
+    packageQuantity: Number(r.package_quantity),
+    packageUnit: r.package_unit as BaseUnit,
+    unitPrice: Number(r.unit_price),
+    entryType: r.entry_type as PriceEntryType,
+    recordedAt: r.recorded_at,
+    notes: r.notes ?? "",
+    receiptDataUrl: r.receipt_url ?? undefined,
+    createdAt: r.created_at,
+  }));
+
+  const notes: NotebookEntry[] = (notesRes.data ?? []).map((r) => ({
+    id: r.id,
+    title: r.title,
+    content: r.content ?? "",
+    tags: Array.isArray(r.tags) ? r.tags : [],
+    seasonId: r.season_id ?? undefined,
+    supplierId: r.supplier_id ?? undefined,
+    ingredientId: r.ingredient_id ?? undefined,
+    photoDataUrl: r.photo_url ?? undefined,
+    isPinned: Boolean(r.is_pinned),
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+  }));
+
+  const itemsByRecipe = new Map<string, RecipeIngredientItem[]>();
+  for (const row of recipeItemsRes.data ?? []) {
+    const list = itemsByRecipe.get(row.recipe_id) ?? [];
+    list.push({
+      id: row.id,
+      ingredientId: row.ingredient_id ?? undefined,
+      subrecipeId: row.subrecipe_id ?? undefined,
+      quantity: Number(row.quantity),
+      unit: row.unit as BaseUnit,
+      notes: row.notes ?? undefined,
+    });
+    itemsByRecipe.set(row.recipe_id, list);
+  }
+
+  const recipes: Recipe[] = (recipesRes.data ?? []).map((r) => ({
+    id: r.id,
+    name: r.name,
+    category: r.category as RecipeCategory,
+    isSubrecipe: Boolean(r.is_subrecipe),
+    yieldQuantity: Number(r.yield_quantity),
+    yieldUnit: r.yield_unit ?? "porciones",
+    prepMinutes: Number(r.prep_minutes ?? 0),
+    cookMinutes: Number(r.cook_minutes ?? 0),
+    targetMarginPct: Number(r.target_margin_pct ?? 45),
+    salePrice: r.sale_price !== null ? Number(r.sale_price) : undefined,
+    instructions: r.instructions ?? "",
+    chefTips: r.chef_tips ?? "",
+    items: itemsByRecipe.get(r.id) ?? [],
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+  }));
+
+  const itemsByPkg = new Map<string, PackageItem[]>();
+  for (const row of packageItemsRes.data ?? []) {
+    const list = itemsByPkg.get(row.package_id) ?? [];
+    list.push({
+      id: row.id,
+      recipeId: row.recipe_id ?? undefined,
+      ingredientId: row.ingredient_id ?? undefined,
+      quantity: Number(row.quantity),
+      notes: row.notes ?? undefined,
+    });
+    itemsByPkg.set(row.package_id, list);
+  }
+
+  const packages: ChristmasPackage[] = (packagesRes.data ?? []).map((r) => ({
+    id: r.id,
+    name: r.name,
+    description: r.description ?? "",
+    servesPeople: Number(r.serves_people ?? 6),
+    targetMarginPct: Number(r.target_margin_pct ?? 45),
+    salePrice: Number(r.sale_price ?? 0),
+    isActive: Boolean(r.is_active),
+    items: itemsByPkg.get(r.id) ?? [],
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+  }));
+
+  return { seasons, suppliers, ingredients, prices, notes, recipes, packages };
+}
+
+// ============================================================================
+// Write helpers (optimistic background persistence)
+// ============================================================================
+
+export async function sbInsertSeason(sb: SupabaseClient, s: Season) {
+  await sb.from("seasons").insert({
+    id: s.id,
+    name: s.name,
+    year: s.year,
+    start_date: s.startDate ?? null,
+    end_date: s.endDate ?? null,
+    status: s.status,
+    notes: s.notes,
+  });
+}
+
+export async function sbUpdateSeason(
+  sb: SupabaseClient,
+  id: string,
+  patch: Partial<Season>
+) {
+  const row: Record<string, unknown> = { updated_at: new Date().toISOString() };
+  if (patch.name !== undefined) row.name = patch.name;
+  if (patch.year !== undefined) row.year = patch.year;
+  if (patch.status !== undefined) row.status = patch.status;
+  if (patch.notes !== undefined) row.notes = patch.notes;
+  await sb.from("seasons").update(row).eq("id", id);
+}
+
+export async function sbDeleteSeason(sb: SupabaseClient, id: string) {
+  await sb.from("seasons").delete().eq("id", id);
+}
+
+export async function sbInsertSupplier(sb: SupabaseClient, s: Supplier) {
+  await sb.from("suppliers").insert({
+    id: s.id,
+    name: s.name,
+    category: s.category,
+    contact_name: s.contactName,
+    phone: s.phone,
+    whatsapp: s.whatsapp,
+    location: s.location,
+    hours: s.hours,
+    payment_methods: s.paymentMethods,
+    notes: s.notes,
+    is_favorite: s.isFavorite,
+  });
+}
+
+export async function sbUpdateSupplier(
+  sb: SupabaseClient,
+  id: string,
+  patch: Partial<Supplier>
+) {
+  const row: Record<string, unknown> = { updated_at: new Date().toISOString() };
+  if (patch.name !== undefined) row.name = patch.name;
+  if (patch.category !== undefined) row.category = patch.category;
+  if (patch.contactName !== undefined) row.contact_name = patch.contactName;
+  if (patch.phone !== undefined) row.phone = patch.phone;
+  if (patch.whatsapp !== undefined) row.whatsapp = patch.whatsapp;
+  if (patch.location !== undefined) row.location = patch.location;
+  if (patch.hours !== undefined) row.hours = patch.hours;
+  if (patch.paymentMethods !== undefined)
+    row.payment_methods = patch.paymentMethods;
+  if (patch.notes !== undefined) row.notes = patch.notes;
+  if (patch.isFavorite !== undefined) row.is_favorite = patch.isFavorite;
+  await sb.from("suppliers").update(row).eq("id", id);
+}
+
+export async function sbDeleteSupplier(sb: SupabaseClient, id: string) {
+  await sb.from("suppliers").delete().eq("id", id);
+}
+
+export async function sbInsertIngredient(sb: SupabaseClient, i: Ingredient) {
+  await sb.from("ingredients").insert({
+    id: i.id,
+    name: i.name,
+    category: i.category,
+    base_unit: i.baseUnit,
+    preferred_supplier_id: i.preferredSupplierId ?? null,
+    notes: i.notes,
+  });
+}
+
+export async function sbUpdateIngredient(
+  sb: SupabaseClient,
+  id: string,
+  patch: Partial<Ingredient>
+) {
+  const row: Record<string, unknown> = { updated_at: new Date().toISOString() };
+  if (patch.name !== undefined) row.name = patch.name;
+  if (patch.category !== undefined) row.category = patch.category;
+  if (patch.baseUnit !== undefined) row.base_unit = patch.baseUnit;
+  if (patch.preferredSupplierId !== undefined)
+    row.preferred_supplier_id = patch.preferredSupplierId ?? null;
+  if (patch.notes !== undefined) row.notes = patch.notes;
+  await sb.from("ingredients").update(row).eq("id", id);
+}
+
+export async function sbDeleteIngredient(sb: SupabaseClient, id: string) {
+  await sb.from("ingredients").delete().eq("id", id);
+}
+
+export async function sbInsertPriceEntry(sb: SupabaseClient, p: PriceEntry) {
+  await sb.from("price_entries").insert({
+    id: p.id,
+    ingredient_id: p.ingredientId,
+    supplier_id: p.supplierId ?? null,
+    season_id: p.seasonId ?? null,
+    price: p.price,
+    package_quantity: p.packageQuantity,
+    package_unit: p.packageUnit,
+    unit_price: p.unitPrice,
+    entry_type: p.entryType,
+    recorded_at: p.recordedAt,
+    notes: p.notes,
+    receipt_url: p.receiptDataUrl ?? null,
+  });
+}
+
+export async function sbDeletePriceEntry(sb: SupabaseClient, id: string) {
+  await sb.from("price_entries").delete().eq("id", id);
+}
+
+export async function sbInsertNote(sb: SupabaseClient, n: NotebookEntry) {
+  await sb.from("notes").insert({
+    id: n.id,
+    title: n.title,
+    content: n.content,
+    tags: n.tags,
+    season_id: n.seasonId ?? null,
+    supplier_id: n.supplierId ?? null,
+    ingredient_id: n.ingredientId ?? null,
+    photo_url: n.photoDataUrl ?? null,
+    is_pinned: n.isPinned,
+  });
+}
+
+export async function sbUpdateNote(
+  sb: SupabaseClient,
+  id: string,
+  patch: Partial<NotebookEntry>
+) {
+  const row: Record<string, unknown> = { updated_at: new Date().toISOString() };
+  if (patch.title !== undefined) row.title = patch.title;
+  if (patch.content !== undefined) row.content = patch.content;
+  if (patch.tags !== undefined) row.tags = patch.tags;
+  if (patch.isPinned !== undefined) row.is_pinned = patch.isPinned;
+  await sb.from("notes").update(row).eq("id", id);
+}
+
+export async function sbDeleteNote(sb: SupabaseClient, id: string) {
+  await sb.from("notes").delete().eq("id", id);
+}
+
+export async function sbUpsertRecipe(sb: SupabaseClient, r: Recipe) {
+  await sb.from("recipes").upsert({
+    id: r.id,
+    name: r.name,
+    category: r.category,
+    is_subrecipe: r.isSubrecipe,
+    yield_quantity: r.yieldQuantity,
+    yield_unit: r.yieldUnit,
+    prep_minutes: r.prepMinutes,
+    cook_minutes: r.cookMinutes,
+    target_margin_pct: r.targetMarginPct,
+    sale_price: r.salePrice ?? null,
+    instructions: r.instructions,
+    chef_tips: r.chefTips,
+    updated_at: new Date().toISOString(),
+  });
+
+  await sb.from("recipe_ingredients").delete().eq("recipe_id", r.id);
+  if (r.items.length > 0) {
+    await sb.from("recipe_ingredients").insert(
+      r.items.map((it) => ({
+        recipe_id: r.id,
+        ingredient_id: it.ingredientId ?? null,
+        subrecipe_id: it.subrecipeId ?? null,
+        quantity: it.quantity,
+        unit: it.unit,
+        notes: it.notes ?? "",
+      }))
+    );
+  }
+}
+
+export async function sbDeleteRecipe(sb: SupabaseClient, id: string) {
+  await sb.from("recipes").delete().eq("id", id);
+}
+
+export async function sbUpsertPackage(sb: SupabaseClient, p: ChristmasPackage) {
+  await sb.from("packages").upsert({
+    id: p.id,
+    name: p.name,
+    description: p.description,
+    serves_people: p.servesPeople,
+    target_margin_pct: p.targetMarginPct,
+    sale_price: p.salePrice,
+    is_active: p.isActive,
+    updated_at: new Date().toISOString(),
+  });
+
+  await sb.from("package_items").delete().eq("package_id", p.id);
+  if (p.items.length > 0) {
+    await sb.from("package_items").insert(
+      p.items.map((it) => ({
+        package_id: p.id,
+        recipe_id: it.recipeId ?? null,
+        ingredient_id: it.ingredientId ?? null,
+        quantity: it.quantity,
+        notes: it.notes ?? "",
+      }))
+    );
+  }
+}
+
+export async function sbDeletePackage(sb: SupabaseClient, id: string) {
+  await sb.from("packages").delete().eq("id", id);
+}
+
+/**
+ * Si la base de datos remota está completamente vacía, inserta los datos de
+ * ejemplo con UUIDs reales para que la app arranque lista para probarse.
+ */
+export async function seedRemoteDatabase(
+  sb: SupabaseClient,
+  seed: FullRemoteData
+): Promise<FullRemoteData> {
+  const idMap = new Map<string, string>();
+  const mapId = (oldId?: string): string | undefined => {
+    if (!oldId) return undefined;
+    let mapped = idMap.get(oldId);
+    if (!mapped) {
+      mapped = crypto.randomUUID();
+      idMap.set(oldId, mapped);
+    }
+    return mapped;
+  };
+
+  const seasons: Season[] = seed.seasons.map((s) => ({
+    ...s,
+    id: mapId(s.id)!,
+  }));
+  const suppliers: Supplier[] = seed.suppliers.map((s) => ({
+    ...s,
+    id: mapId(s.id)!,
+  }));
+  const ingredients: Ingredient[] = seed.ingredients.map((i) => ({
+    ...i,
+    id: mapId(i.id)!,
+    preferredSupplierId: mapId(i.preferredSupplierId),
+  }));
+  const prices: PriceEntry[] = seed.prices.map((p) => ({
+    ...p,
+    id: mapId(p.id)!,
+    ingredientId: mapId(p.ingredientId)!,
+    supplierId: mapId(p.supplierId),
+    seasonId: mapId(p.seasonId),
+  }));
+  const notes: NotebookEntry[] = seed.notes.map((n) => ({
+    ...n,
+    id: mapId(n.id)!,
+    seasonId: mapId(n.seasonId),
+    supplierId: mapId(n.supplierId),
+    ingredientId: mapId(n.ingredientId),
+  }));
+
+  // Map all recipe IDs first so subrecipe references resolve cleanly
+  seed.recipes.forEach((r) => mapId(r.id));
+  const recipes: Recipe[] = seed.recipes.map((r) => ({
+    ...r,
+    id: mapId(r.id)!,
+    items: r.items.map((it) => ({
+      ...it,
+      id: crypto.randomUUID(),
+      ingredientId: mapId(it.ingredientId),
+      subrecipeId: mapId(it.subrecipeId),
+    })),
+  }));
+
+  const packages: ChristmasPackage[] = seed.packages.map((p) => ({
+    ...p,
+    id: mapId(p.id)!,
+    items: p.items.map((it) => ({
+      ...it,
+      id: crypto.randomUUID(),
+      recipeId: mapId(it.recipeId),
+      ingredientId: mapId(it.ingredientId),
+    })),
+  }));
+
+  // Insert in FK-safe order
+  for (const s of seasons) await sbInsertSeason(sb, s);
+  for (const sup of suppliers) await sbInsertSupplier(sb, sup);
+  for (const ing of ingredients) await sbInsertIngredient(sb, ing);
+  for (const pr of prices) await sbInsertPriceEntry(sb, pr);
+  for (const n of notes) await sbInsertNote(sb, n);
+
+  // Sub-recipes first, then main recipes
+  const orderedRecipes = [
+    ...recipes.filter((r) => r.isSubrecipe),
+    ...recipes.filter((r) => !r.isSubrecipe),
+  ];
+  for (const rec of orderedRecipes) await sbUpsertRecipe(sb, rec);
+  for (const pkg of packages) await sbUpsertPackage(sb, pkg);
+
+  return { seasons, suppliers, ingredients, prices, notes, recipes, packages };
+}
