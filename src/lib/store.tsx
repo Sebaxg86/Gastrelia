@@ -9,8 +9,10 @@ import React, {
   useState,
 } from "react";
 import {
+  SEED_CLIENTS,
   SEED_INGREDIENTS,
   SEED_NOTES,
+  SEED_ORDERS,
   SEED_PACKAGES,
   SEED_PRICES,
   SEED_RECIPES,
@@ -20,8 +22,11 @@ import {
 import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase";
 import {
   fetchAllFromSupabase,
+  sbDeleteClient,
   sbDeleteIngredient,
   sbDeleteNote,
+  sbDeleteOrder,
+  sbDeleteOrderPayment,
   sbDeletePackage,
   sbDeletePriceEntry,
   sbDeleteRecipe,
@@ -29,6 +34,7 @@ import {
   sbDeleteSupplier,
   sbInsertIngredient,
   sbInsertNote,
+  sbInsertOrderPayment,
   sbInsertPriceEntry,
   sbInsertSeason,
   sbInsertSupplier,
@@ -36,6 +42,8 @@ import {
   sbUpdateNote,
   sbUpdateSeason,
   sbUpdateSupplier,
+  sbUpsertClient,
+  sbUpsertOrder,
   sbUpsertPackage,
   sbUpsertRecipe,
   seedRemoteDatabase,
@@ -45,8 +53,11 @@ import {
   calculateSuggestedPrice,
   convertQuantityToBaseUnit,
   type ChristmasPackage,
+  type Client,
   type Ingredient,
   type NotebookEntry,
+  type Order,
+  type OrderPayment,
   type PriceEntry,
   type Recipe,
   type Season,
@@ -64,6 +75,18 @@ interface GastreliaState {
   notes: NotebookEntry[];
   recipes: Recipe[];
   packages: ChristmasPackage[];
+  clients: Client[];
+  orders: Order[];
+}
+
+export interface ShoppingListItem {
+  ingredient: Ingredient;
+  supplier?: Supplier;
+  totalQuantity: number;
+  unit: Ingredient["baseUnit"];
+  latestUnitPrice: number;
+  estimatedCost: number;
+  usedInCount: number;
 }
 
 export interface IngredientPriceSummary {
@@ -158,6 +181,23 @@ interface GastreliaContextValue extends GastreliaState {
   deletePackage: (id: string) => void;
   getPackageCostSummary: (packageId: string) => PackageCostSummary;
 
+  // Clients & Orders (Fase 3)
+  addClient: (data: Omit<Client, "id" | "createdAt" | "updatedAt">) => Client;
+  updateClient: (id: string, patch: Partial<Client>) => void;
+  deleteClient: (id: string) => void;
+  addOrder: (data: Omit<Order, "id" | "createdAt" | "updatedAt">) => Order;
+  updateOrder: (id: string, patch: Partial<Order>) => void;
+  deleteOrder: (id: string) => void;
+  addOrderPayment: (
+    orderId: string,
+    data: Omit<OrderPayment, "id" | "createdAt">
+  ) => OrderPayment;
+  deleteOrderPayment: (orderId: string, paymentId: string) => void;
+  getShoppingListForSeason: (
+    seasonId: string,
+    includeQuoted?: boolean
+  ) => ShoppingListItem[];
+
   // Utility
   resetDemoData: () => void;
 }
@@ -171,6 +211,8 @@ const DEFAULT_STATE: GastreliaState = {
   notes: SEED_NOTES,
   recipes: SEED_RECIPES,
   packages: SEED_PACKAGES,
+  clients: SEED_CLIENTS,
+  orders: SEED_ORDERS,
 };
 
 function makeUuid(): string {
@@ -213,6 +255,8 @@ export function GastreliaProvider({ children }: { children: React.ReactNode }) {
               notes: SEED_NOTES,
               recipes: SEED_RECIPES,
               packages: SEED_PACKAGES,
+              clients: SEED_CLIENTS,
+              orders: SEED_ORDERS,
             });
           }
 
@@ -260,6 +304,12 @@ export function GastreliaProvider({ children }: { children: React.ReactNode }) {
             packages: parsed.packages?.length
               ? parsed.packages
               : DEFAULT_STATE.packages,
+            clients: parsed.clients?.length
+              ? parsed.clients
+              : DEFAULT_STATE.clients,
+            orders: parsed.orders?.length
+              ? parsed.orders
+              : DEFAULT_STATE.orders,
           });
         }
       } catch {
@@ -707,6 +757,241 @@ export function GastreliaProvider({ children }: { children: React.ReactNode }) {
     if (sb) void sbDeletePackage(sb, id);
   }, []);
 
+  // Clients & Orders (Fase 3)
+  const addClient = useCallback(
+    (data: Omit<Client, "id" | "createdAt" | "updatedAt">) => {
+      const now = new Date().toISOString();
+      const created: Client = {
+        ...data,
+        id: makeUuid(),
+        createdAt: now,
+        updatedAt: now,
+      };
+      setState((prev) => ({ ...prev, clients: [created, ...prev.clients] }));
+      const sb = getSupabaseClient();
+      if (sb) void sbUpsertClient(sb, created);
+      return created;
+    },
+    []
+  );
+
+  const updateClient = useCallback((id: string, patch: Partial<Client>) => {
+    let updatedFull: Client | null = null;
+    setState((prev) => ({
+      ...prev,
+      clients: prev.clients.map((c) => {
+        if (c.id !== id) return c;
+        updatedFull = { ...c, ...patch, updatedAt: new Date().toISOString() };
+        return updatedFull;
+      }),
+    }));
+    const sb = getSupabaseClient();
+    if (sb && updatedFull) void sbUpsertClient(sb, updatedFull);
+  }, []);
+
+  const deleteClient = useCallback((id: string) => {
+    setState((prev) => ({
+      ...prev,
+      clients: prev.clients.filter((c) => c.id !== id),
+    }));
+    const sb = getSupabaseClient();
+    if (sb) void sbDeleteClient(sb, id);
+  }, []);
+
+  const addOrder = useCallback(
+    (data: Omit<Order, "id" | "createdAt" | "updatedAt">) => {
+      const now = new Date().toISOString();
+      const created: Order = {
+        ...data,
+        id: makeUuid(),
+        createdAt: now,
+        updatedAt: now,
+      };
+      setState((prev) => ({ ...prev, orders: [created, ...prev.orders] }));
+      const sb = getSupabaseClient();
+      if (sb) void sbUpsertOrder(sb, created);
+      return created;
+    },
+    []
+  );
+
+  const updateOrder = useCallback((id: string, patch: Partial<Order>) => {
+    let updatedFull: Order | null = null;
+    setState((prev) => ({
+      ...prev,
+      orders: prev.orders.map((o) => {
+        if (o.id !== id) return o;
+        updatedFull = { ...o, ...patch, updatedAt: new Date().toISOString() };
+        return updatedFull;
+      }),
+    }));
+    const sb = getSupabaseClient();
+    if (sb && updatedFull) void sbUpsertOrder(sb, updatedFull);
+  }, []);
+
+  const deleteOrder = useCallback((id: string) => {
+    setState((prev) => ({
+      ...prev,
+      orders: prev.orders.filter((o) => o.id !== id),
+    }));
+    const sb = getSupabaseClient();
+    if (sb) void sbDeleteOrder(sb, id);
+  }, []);
+
+  const addOrderPayment = useCallback(
+    (orderId: string, data: Omit<OrderPayment, "id" | "createdAt">) => {
+      const created: OrderPayment = {
+        ...data,
+        id: makeUuid(),
+        createdAt: new Date().toISOString(),
+      };
+      setState((prev) => ({
+        ...prev,
+        orders: prev.orders.map((o) =>
+          o.id === orderId ? { ...o, payments: [created, ...o.payments] } : o
+        ),
+      }));
+      const sb = getSupabaseClient();
+      if (sb) void sbInsertOrderPayment(sb, orderId, created);
+      return created;
+    },
+    []
+  );
+
+  const deleteOrderPayment = useCallback(
+    (orderId: string, paymentId: string) => {
+      setState((prev) => ({
+        ...prev,
+        orders: prev.orders.map((o) =>
+          o.id === orderId
+            ? { ...o, payments: o.payments.filter((p) => p.id !== paymentId) }
+            : o
+        ),
+      }));
+      const sb = getSupabaseClient();
+      if (sb) void sbDeleteOrderPayment(sb, paymentId);
+    },
+    []
+  );
+
+  const getShoppingListForSeason = useCallback(
+    (seasonId: string, includeQuoted = false): ShoppingListItem[] => {
+      const eligibleStatuses = includeQuoted
+        ? new Set(["quoted", "confirmed", "preparing", "ready"])
+        : new Set(["confirmed", "preparing", "ready"]);
+
+      const targetOrders = state.orders.filter(
+        (o) => o.seasonId === seasonId && eligibleStatuses.has(o.status)
+      );
+
+      const totals = new Map<string, { qty: number; count: number }>();
+
+      const addIngredientNeed = (
+        ingredientId: string,
+        qty: number,
+        unit: Ingredient["baseUnit"]
+      ) => {
+        const ing = state.ingredients.find((i) => i.id === ingredientId);
+        if (!ing) return;
+        const baseQty = convertQuantityToBaseUnit(qty, unit, ing.baseUnit);
+        const cur = totals.get(ingredientId) ?? { qty: 0, count: 0 };
+        totals.set(ingredientId, {
+          qty: cur.qty + baseQty,
+          count: cur.count + 1,
+        });
+      };
+
+      const explodeRecipe = (
+        recipeId: string,
+        scale: number,
+        visited: Set<string>
+      ) => {
+        if (visited.has(recipeId)) return;
+        const recipe = state.recipes.find((r) => r.id === recipeId);
+        if (!recipe) return;
+        const nextVisited = new Set(visited);
+        nextVisited.add(recipeId);
+
+        for (const item of recipe.items) {
+          const scaledQty = item.quantity * scale;
+          if (item.ingredientId) {
+            addIngredientNeed(item.ingredientId, scaledQty, item.unit);
+          } else if (item.subrecipeId) {
+            const sub = state.recipes.find((r) => r.id === item.subrecipeId);
+            if (sub && sub.yieldQuantity > 0) {
+              explodeRecipe(sub.id, scaledQty / sub.yieldQuantity, nextVisited);
+            }
+          }
+        }
+      };
+
+      for (const order of targetOrders) {
+        for (const item of order.items) {
+          if (item.packageId) {
+            const pkg = state.packages.find((p) => p.id === item.packageId);
+            if (pkg) {
+              for (const pItem of pkg.items) {
+                if (pItem.recipeId) {
+                  explodeRecipe(
+                    pItem.recipeId,
+                    pItem.quantity * item.quantity,
+                    new Set()
+                  );
+                } else if (pItem.ingredientId) {
+                  const ing = state.ingredients.find(
+                    (i) => i.id === pItem.ingredientId
+                  );
+                  if (ing) {
+                    addIngredientNeed(
+                      ing.id,
+                      pItem.quantity * item.quantity,
+                      ing.baseUnit
+                    );
+                  }
+                }
+              }
+            }
+          } else if (item.recipeId) {
+            explodeRecipe(item.recipeId, item.quantity, new Set());
+          }
+        }
+      }
+
+      const result: ShoppingListItem[] = [];
+      for (const [ingredientId, data] of totals.entries()) {
+        const ingredient = state.ingredients.find((i) => i.id === ingredientId);
+        if (!ingredient) continue;
+        const supplier = state.suppliers.find(
+          (s) => s.id === ingredient.preferredSupplierId
+        );
+        const priceSummary = getIngredientPriceSummary(ingredientId);
+        const latestUnitPrice = priceSummary.latest?.unitPrice ?? 0;
+        const totalQuantity = Number(data.qty.toFixed(3));
+        result.push({
+          ingredient,
+          supplier,
+          totalQuantity,
+          unit: ingredient.baseUnit,
+          latestUnitPrice,
+          estimatedCost: Number((totalQuantity * latestUnitPrice).toFixed(2)),
+          usedInCount: data.count,
+        });
+      }
+
+      return result.sort((a, b) =>
+        (a.supplier?.name ?? "zzz").localeCompare(b.supplier?.name ?? "zzz")
+      );
+    },
+    [
+      state.orders,
+      state.packages,
+      state.recipes,
+      state.ingredients,
+      state.suppliers,
+      getIngredientPriceSummary,
+    ]
+  );
+
   const getPackageCostSummary = useCallback(
     (packageId: string): PackageCostSummary => {
       const pkg = state.packages.find((p) => p.id === packageId);
@@ -832,6 +1117,15 @@ export function GastreliaProvider({ children }: { children: React.ReactNode }) {
       updatePackage,
       deletePackage,
       getPackageCostSummary,
+      addClient,
+      updateClient,
+      deleteClient,
+      addOrder,
+      updateOrder,
+      deleteOrder,
+      addOrderPayment,
+      deleteOrderPayment,
+      getShoppingListForSeason,
       resetDemoData,
     }),
     [
@@ -863,6 +1157,15 @@ export function GastreliaProvider({ children }: { children: React.ReactNode }) {
       updatePackage,
       deletePackage,
       getPackageCostSummary,
+      addClient,
+      updateClient,
+      deleteClient,
+      addOrder,
+      updateOrder,
+      deleteOrder,
+      addOrderPayment,
+      deleteOrderPayment,
+      getShoppingListForSeason,
       resetDemoData,
     ]
   );

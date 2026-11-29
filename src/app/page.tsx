@@ -3,7 +3,6 @@
 import React, { useMemo } from "react";
 import Link from "next/link";
 import {
-  TrendingUp,
   Store,
   BookOpen,
   ArrowRight,
@@ -12,6 +11,8 @@ import {
   Sparkles,
   CalendarRange,
   ChefHat,
+  ShoppingBag,
+  ShoppingCart,
 } from "lucide-react";
 import { useGastrelia } from "@/lib/store";
 import { buildWhatsAppUrl, formatMXN } from "@/types/gastrelia";
@@ -21,12 +22,27 @@ export default function DashboardPage() {
     activeSeason,
     suppliers,
     ingredients,
-    prices,
     notes,
     recipes,
     packages,
+    orders,
     getIngredientPriceSummary,
   } = useGastrelia();
+
+  const seasonOrders = useMemo(
+    () =>
+      orders.filter(
+        (o) =>
+          (!activeSeason || o.seasonId === activeSeason.id) &&
+          o.status !== "cancelled"
+      ),
+    [orders, activeSeason]
+  );
+
+  const seasonSoldTotal = useMemo(
+    () => seasonOrders.reduce((sum, o) => sum + o.totalAmount, 0),
+    [seasonOrders]
+  );
 
   const priceChanges = useMemo(() => {
     return ingredients
@@ -74,18 +90,18 @@ export default function DashboardPage() {
 
           <div className="flex flex-wrap gap-2.5 shrink-0">
             <Link
-              href="/recetario"
+              href="/pedidos"
               className="min-h-[46px] px-4 rounded-xl bg-[#D4A373] text-[#1E3A2F] font-semibold text-sm flex items-center gap-2 hover:bg-[#DFB285] transition"
             >
-              <ChefHat className="h-4 w-4" />
-              Recetario y Costeo
+              <ShoppingBag className="h-4 w-4" />
+              Pedidos
             </Link>
             <Link
-              href="/precios"
+              href="/compras"
               className="min-h-[46px] px-4 rounded-xl bg-white/12 text-white border border-white/20 font-semibold text-sm flex items-center gap-2 hover:bg-white/20 transition"
             >
-              <TrendingUp className="h-4 w-4" />
-              Precios
+              <ShoppingCart className="h-4 w-4" />
+              Lista de compras
             </Link>
           </div>
         </div>
@@ -109,17 +125,17 @@ export default function DashboardPage() {
         </Link>
 
         <Link
-          href="/precios"
+          href="/pedidos"
           className="rounded-3xl bg-white border border-[#E7DDD0] p-4 sm:p-5 hover:border-[#C6924A] transition"
         >
           <div className="h-10 w-10 rounded-2xl bg-[#B85D3B]/10 text-[#B85D3B] flex items-center justify-center">
-            <TrendingUp className="h-5 w-5" />
+            <ShoppingBag className="h-5 w-5" />
           </div>
           <p className="text-2xl sm:text-3xl font-bold text-[#231F1D] mt-3 tabular-nums">
-            {prices.length}
+            {seasonOrders.length}
           </p>
           <p className="text-xs font-medium text-[#6E655D] mt-0.5">
-            Versiones de precio
+            Pedidos · {formatMXN(seasonSoldTotal)}
           </p>
         </Link>
 

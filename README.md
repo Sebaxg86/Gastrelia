@@ -29,5 +29,5 @@ Mientras no configures Supabase, Gastrelia funciona automáticamente en **modo l
 
 - [x] **Fase 1:** Base PWA iPad/iPhone, Temporadas, Proveedores, Insumos, Versionamiento de Precios y Cuaderno Digital.
 - [x] **Fase 2:** Recetario, sub-recetas, escalador de porciones, costeo automático y paquetes navideños.
-- [ ] **Fase 3:** Clientes, Pedidos, anticipos/entregas, resumen para WhatsApp y lista de compras automática.
+- [x] **Fase 3:** Clientes, Pedidos, anticipos/entregas, resumen para WhatsApp y lista de compras automática.
 - [ ] **Fase 4:** Contabilidad (ingresos/egresos), hoja de cocina y comparativas anuales.

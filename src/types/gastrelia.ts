@@ -114,6 +114,147 @@ export function calculateSuggestedPrice(
   return Number((cost / (1 - clamped / 100)).toFixed(2));
 }
 
+// ============================================================================
+// Fase 3: Clientes, Pedidos, Anticipos y Lista de Compras
+// ============================================================================
+
+export type OrderStatus =
+  | "quoted"
+  | "confirmed"
+  | "preparing"
+  | "ready"
+  | "delivered"
+  | "cancelled";
+
+export type DeliveryType = "pickup" | "delivery";
+export type PaymentMethod = "efectivo" | "transferencia" | "tarjeta";
+
+export interface Client {
+  id: string;
+  name: string;
+  phone: string;
+  whatsapp: string;
+  address: string;
+  dietaryNotes: string;
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface OrderItem {
+  id: string;
+  packageId?: string;
+  recipeId?: string;
+  customName?: string;
+  quantity: number;
+  unitPrice: number;
+  notes?: string;
+}
+
+export interface OrderPayment {
+  id: string;
+  amount: number;
+  method: PaymentMethod;
+  paidAt: string; // YYYY-MM-DD
+  notes?: string;
+  createdAt: string;
+}
+
+export interface Order {
+  id: string;
+  seasonId: string;
+  clientId: string;
+  status: OrderStatus;
+  deliveryDate?: string; // YYYY-MM-DD
+  deliveryTime: string;
+  deliveryType: DeliveryType;
+  deliveryAddress: string;
+  totalAmount: number;
+  notes: string;
+  items: OrderItem[];
+  payments: OrderPayment[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const ORDER_STATUS_META: Record<
+  OrderStatus,
+  { label: string; colorClass: string }
+> = {
+  quoted: {
+    label: "Cotizado",
+    colorClass: "bg-stone-100 text-stone-700 border-stone-200",
+  },
+  confirmed: {
+    label: "Confirmado",
+    colorClass: "bg-blue-50 text-blue-700 border-blue-200",
+  },
+  preparing: {
+    label: "En preparación",
+    colorClass: "bg-amber-50 text-amber-800 border-amber-200",
+  },
+  ready: {
+    label: "Listo para entrega",
+    colorClass: "bg-purple-50 text-purple-700 border-purple-200",
+  },
+  delivered: {
+    label: "Entregado",
+    colorClass: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  },
+  cancelled: {
+    label: "Cancelado",
+    colorClass: "bg-red-50 text-red-700 border-red-200",
+  },
+};
+
+export function getOrderPaidAmount(order: Order): number {
+  return Number(
+    order.payments.reduce((sum, p) => sum + Number(p.amount || 0), 0).toFixed(2)
+  );
+}
+
+export function buildOrderWhatsAppSummary(params: {
+  clientName: string;
+  seasonName: string;
+  order: Order;
+  itemLabels: { label: string; quantity: number; subtotal: number; notes?: string }[];
+}): string {
+  const { clientName, seasonName, order, itemLabels } = params;
+  const paid = getOrderPaidAmount(order);
+  const balance = Math.max(0, Number((order.totalAmount - paid).toFixed(2)));
+  const deliveryLine =
+    order.deliveryType === "delivery"
+      ? `Envío a domicilio${order.deliveryAddress ? ` (${order.deliveryAddress})` : ""}`
+      : "Recoge en casa";
+
+  const lines = [
+    `Hola ${clientName}, te comparto el resumen de tu pedido de *${seasonName}* ✨🎄`,
+    "",
+    "*Detalle del pedido:*",
+    ...itemLabels.map(
+      (it) =>
+        `• ${it.quantity}× ${it.label} — ${formatMXN(it.subtotal)}${
+          it.notes ? ` (${it.notes})` : ""
+        }`
+    ),
+    "",
+    `*Total:* ${formatMXN(order.totalAmount)}`,
+    `*Anticipo recibido:* ${formatMXN(paid)}`,
+    `*Saldo pendiente:* ${formatMXN(balance)}`,
+    "",
+    `*Entrega:* ${order.deliveryDate ? formatShortDate(order.deliveryDate) : "Por definir"}${
+      order.deliveryTime ? ` a las ${order.deliveryTime}` : ""
+    }`,
+    `*Modalidad:* ${deliveryLine}`,
+  ];
+
+  if (order.notes) {
+    lines.push(`*Notas:* ${order.notes}`);
+  }
+  lines.push("", "¡Muchas gracias por tu preferencia!");
+  return lines.join("\n");
+}
+
 export interface Season {
   id: string;
   name: string;

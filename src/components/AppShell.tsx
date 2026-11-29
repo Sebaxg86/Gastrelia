@@ -11,7 +11,8 @@ import {
   CalendarRange,
   Plus,
   ChefHat,
-  Users,
+  ShoppingBag,
+  ShoppingCart,
   Wallet,
   Cloud,
   HardDrive,
@@ -22,6 +23,20 @@ import { QuickCaptureModal } from "@/components/QuickCaptureModal";
 
 const PRIMARY_NAV = [
   { href: "/", label: "Inicio", shortLabel: "Inicio", icon: LayoutDashboard, mobileTab: true },
+  {
+    href: "/pedidos",
+    label: "Pedidos y Clientes",
+    shortLabel: "Pedidos",
+    icon: ShoppingBag,
+    mobileTab: true,
+  },
+  {
+    href: "/compras",
+    label: "Lista de Compras",
+    shortLabel: "Compras",
+    icon: ShoppingCart,
+    mobileTab: true,
+  },
   {
     href: "/recetario",
     label: "Recetario y Costeo",
@@ -41,14 +56,14 @@ const PRIMARY_NAV = [
     label: "Proveedores",
     shortLabel: "Proveedores",
     icon: Store,
-    mobileTab: true,
+    mobileTab: false,
   },
   {
     href: "/cuaderno",
     label: "Cuaderno",
     shortLabel: "Cuaderno",
     icon: BookOpen,
-    mobileTab: true,
+    mobileTab: false,
   },
   {
     href: "/temporadas",
@@ -60,8 +75,7 @@ const PRIMARY_NAV = [
 ];
 
 const UPCOMING_NAV = [
-  { label: "Clientes y Pedidos", phase: "Fase 3", icon: Users },
-  { label: "Contabilidad", phase: "Fase 4", icon: Wallet },
+  { label: "Contabilidad y Cocina", phase: "Fase 4", icon: Wallet },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -220,13 +234,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
             <Link
-              href="/temporadas"
-              aria-label="Gestionar temporadas"
+              href="/cuaderno"
+              aria-label="Cuaderno"
               className="h-10 w-10 rounded-xl bg-white/10 text-[#F3E5D0] flex items-center justify-center active:scale-95 transition"
             >
-              <CalendarRange className="h-4 w-4" />
+              <BookOpen className="h-4 w-4" />
+            </Link>
+            <Link
+              href="/proveedores"
+              aria-label="Proveedores"
+              className="h-10 w-10 rounded-xl bg-white/10 text-[#F3E5D0] flex items-center justify-center active:scale-95 transition"
+            >
+              <Store className="h-4 w-4" />
             </Link>
             <button
               type="button"

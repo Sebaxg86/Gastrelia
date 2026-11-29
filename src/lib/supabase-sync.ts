@@ -2,10 +2,17 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
   BaseUnit,
   ChristmasPackage,
+  Client,
+  DeliveryType,
   Ingredient,
   IngredientCategory,
   NotebookEntry,
+  Order,
+  OrderItem,
+  OrderPayment,
+  OrderStatus,
   PackageItem,
+  PaymentMethod,
   PriceEntry,
   PriceEntryType,
   Recipe,
@@ -25,6 +32,8 @@ export interface FullRemoteData {
   notes: NotebookEntry[];
   recipes: Recipe[];
   packages: ChristmasPackage[];
+  clients: Client[];
+  orders: Order[];
 }
 
 export async function fetchAllFromSupabase(
@@ -40,6 +49,10 @@ export async function fetchAllFromSupabase(
     recipeItemsRes,
     packagesRes,
     packageItemsRes,
+    clientsRes,
+    ordersRes,
+    orderItemsRes,
+    orderPaymentsRes,
   ] = await Promise.all([
     sb.from("seasons").select("*").order("year", { ascending: false }),
     sb.from("suppliers").select("*").order("created_at", { ascending: false }),
@@ -53,6 +66,10 @@ export async function fetchAllFromSupabase(
     sb.from("recipe_ingredients").select("*"),
     sb.from("packages").select("*").order("created_at", { ascending: false }),
     sb.from("package_items").select("*"),
+    sb.from("clients").select("*").order("created_at", { ascending: false }),
+    sb.from("orders").select("*").order("delivery_date", { ascending: true }),
+    sb.from("order_items").select("*"),
+    sb.from("order_payments").select("*").order("paid_at", { ascending: false }),
   ]);
 
   const seasons: Season[] = (seasonsRes.data ?? []).map((r) => ({
@@ -179,7 +196,75 @@ export async function fetchAllFromSupabase(
     updatedAt: r.updated_at,
   }));
 
-  return { seasons, suppliers, ingredients, prices, notes, recipes, packages };
+  const clients: Client[] = (clientsRes.data ?? []).map((r) => ({
+    id: r.id,
+    name: r.name,
+    phone: r.phone ?? "",
+    whatsapp: r.whatsapp ?? "",
+    address: r.address ?? "",
+    dietaryNotes: r.dietary_notes ?? "",
+    notes: r.notes ?? "",
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+  }));
+
+  const itemsByOrder = new Map<string, OrderItem[]>();
+  for (const row of orderItemsRes.data ?? []) {
+    const list = itemsByOrder.get(row.order_id) ?? [];
+    list.push({
+      id: row.id,
+      packageId: row.package_id ?? undefined,
+      recipeId: row.recipe_id ?? undefined,
+      customName: row.custom_name ?? undefined,
+      quantity: Number(row.quantity),
+      unitPrice: Number(row.unit_price),
+      notes: row.notes ?? undefined,
+    });
+    itemsByOrder.set(row.order_id, list);
+  }
+
+  const paymentsByOrder = new Map<string, OrderPayment[]>();
+  for (const row of orderPaymentsRes.data ?? []) {
+    const list = paymentsByOrder.get(row.order_id) ?? [];
+    list.push({
+      id: row.id,
+      amount: Number(row.amount),
+      method: row.method as PaymentMethod,
+      paidAt: row.paid_at,
+      notes: row.notes ?? undefined,
+      createdAt: row.created_at,
+    });
+    paymentsByOrder.set(row.order_id, list);
+  }
+
+  const orders: Order[] = (ordersRes.data ?? []).map((r) => ({
+    id: r.id,
+    seasonId: r.season_id,
+    clientId: r.client_id,
+    status: r.status as OrderStatus,
+    deliveryDate: r.delivery_date ?? undefined,
+    deliveryTime: r.delivery_time ?? "",
+    deliveryType: r.delivery_type as DeliveryType,
+    deliveryAddress: r.delivery_address ?? "",
+    totalAmount: Number(r.total_amount ?? 0),
+    notes: r.notes ?? "",
+    items: itemsByOrder.get(r.id) ?? [],
+    payments: paymentsByOrder.get(r.id) ?? [],
+    createdAt: r.created_at,
+    updatedAt: r.updated_at,
+  }));
+
+  return {
+    seasons,
+    suppliers,
+    ingredients,
+    prices,
+    notes,
+    recipes,
+    packages,
+    clients,
+    orders,
+  };
 }
 
 // ============================================================================
@@ -403,6 +488,78 @@ export async function sbDeletePackage(sb: SupabaseClient, id: string) {
   await sb.from("packages").delete().eq("id", id);
 }
 
+// Fase 3: Clients, Orders & Payments
+export async function sbUpsertClient(sb: SupabaseClient, c: Client) {
+  await sb.from("clients").upsert({
+    id: c.id,
+    name: c.name,
+    phone: c.phone,
+    whatsapp: c.whatsapp,
+    address: c.address,
+    dietary_notes: c.dietaryNotes,
+    notes: c.notes,
+    updated_at: new Date().toISOString(),
+  });
+}
+
+export async function sbDeleteClient(sb: SupabaseClient, id: string) {
+  await sb.from("clients").delete().eq("id", id);
+}
+
+export async function sbUpsertOrder(sb: SupabaseClient, o: Order) {
+  await sb.from("orders").upsert({
+    id: o.id,
+    season_id: o.seasonId,
+    client_id: o.clientId,
+    status: o.status,
+    delivery_date: o.deliveryDate ?? null,
+    delivery_time: o.deliveryTime,
+    delivery_type: o.deliveryType,
+    delivery_address: o.deliveryAddress,
+    total_amount: o.totalAmount,
+    notes: o.notes,
+    updated_at: new Date().toISOString(),
+  });
+
+  await sb.from("order_items").delete().eq("order_id", o.id);
+  if (o.items.length > 0) {
+    await sb.from("order_items").insert(
+      o.items.map((it) => ({
+        order_id: o.id,
+        package_id: it.packageId ?? null,
+        recipe_id: it.recipeId ?? null,
+        custom_name: it.customName ?? "",
+        quantity: it.quantity,
+        unit_price: it.unitPrice,
+        notes: it.notes ?? "",
+      }))
+    );
+  }
+}
+
+export async function sbDeleteOrder(sb: SupabaseClient, id: string) {
+  await sb.from("orders").delete().eq("id", id);
+}
+
+export async function sbInsertOrderPayment(
+  sb: SupabaseClient,
+  orderId: string,
+  p: OrderPayment
+) {
+  await sb.from("order_payments").insert({
+    id: p.id,
+    order_id: orderId,
+    amount: p.amount,
+    method: p.method,
+    paid_at: p.paidAt,
+    notes: p.notes ?? "",
+  });
+}
+
+export async function sbDeleteOrderPayment(sb: SupabaseClient, id: string) {
+  await sb.from("order_payments").delete().eq("id", id);
+}
+
 /**
  * Si la base de datos remota está completamente vacía, inserta los datos de
  * ejemplo con UUIDs reales para que la app arranque lista para probarse.
@@ -489,5 +646,44 @@ export async function seedRemoteDatabase(
   for (const rec of orderedRecipes) await sbUpsertRecipe(sb, rec);
   for (const pkg of packages) await sbUpsertPackage(sb, pkg);
 
-  return { seasons, suppliers, ingredients, prices, notes, recipes, packages };
+  const clients: Client[] = seed.clients.map((c) => ({
+    ...c,
+    id: mapId(c.id)!,
+  }));
+  const orders: Order[] = seed.orders.map((o) => ({
+    ...o,
+    id: mapId(o.id)!,
+    seasonId: mapId(o.seasonId)!,
+    clientId: mapId(o.clientId)!,
+    items: o.items.map((it) => ({
+      ...it,
+      id: crypto.randomUUID(),
+      packageId: mapId(it.packageId),
+      recipeId: mapId(it.recipeId),
+    })),
+    payments: o.payments.map((p) => ({
+      ...p,
+      id: crypto.randomUUID(),
+    })),
+  }));
+
+  for (const cli of clients) await sbUpsertClient(sb, cli);
+  for (const ord of orders) {
+    await sbUpsertOrder(sb, ord);
+    for (const pay of ord.payments) {
+      await sbInsertOrderPayment(sb, ord.id, pay);
+    }
+  }
+
+  return {
+    seasons,
+    suppliers,
+    ingredients,
+    prices,
+    notes,
+    recipes,
+    packages,
+    clients,
+    orders,
+  };
 }
