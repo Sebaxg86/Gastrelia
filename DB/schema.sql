@@ -1,6 +1,6 @@
 -- ============================================================================
 -- GASTRELIA — Esquema Actualizado de Base de Datos (PostgreSQL / Supabase)
--- Última actualización: 2026-11-29 (Fase 4: Contabilidad Completa)
+-- Última actualización: 2026-11-29 (Fase 5: Inventario + Lista de Compras Inteligente)
 -- ============================================================================
 
 create extension if not exists "pgcrypto";
@@ -48,6 +48,7 @@ create table if not exists public.ingredients (
   name text not null,
   category text not null default 'otros',
   base_unit text not null default 'kg' check (base_unit in ('kg', 'g', 'L', 'ml', 'pza', 'paquete', 'caja')),
+  stock_quantity numeric(12, 3) not null default 0,
   preferred_supplier_id uuid references public.suppliers(id) on delete set null,
   notes text default '',
   created_at timestamptz not null default now(),

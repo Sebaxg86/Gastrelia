@@ -335,6 +335,7 @@ export interface Ingredient {
   name: string;
   category: IngredientCategory;
   baseUnit: BaseUnit;
+  stockQuantity: number;
   preferredSupplierId?: string;
   notes: string;
   createdAt: string;

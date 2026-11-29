@@ -3,20 +3,23 @@
 import React, { useMemo, useState } from "react";
 import {
   CheckCircle2,
-  Circle,
   MessageCircle,
   TrendingUp,
   X,
+  PackagePlus,
 } from "lucide-react";
 import { useGastrelia, type ShoppingListItem } from "@/lib/store";
 import { buildWhatsAppUrl, formatMXN } from "@/types/gastrelia";
 
 export default function ComprasPage() {
-  const { activeSeason, getShoppingListForSeason, addPriceEntry } =
-    useGastrelia();
+  const {
+    activeSeason,
+    getShoppingListForSeason,
+    addPriceEntry,
+    adjustIngredientStock,
+  } = useGastrelia();
 
   const [includeQuoted, setIncludeQuoted] = useState(false);
-  const [checkedIds, setCheckedIds] = useState<Record<string, boolean>>({});
   const [pricingItem, setPricingItem] = useState<ShoppingListItem | null>(null);
   const [paidTotal, setPaidTotal] = useState("");
   const [paidQty, setPaidQty] = useState("");
@@ -56,17 +59,22 @@ export default function ComprasPage() {
     [items]
   );
 
-  const boughtCount = items.filter((i) => checkedIds[i.ingredient.id]).length;
+  const coveredCount = items.filter((i) => i.toBuyQuantity === 0).length;
 
-  const toggleChecked = (id: string) => {
-    setCheckedIds((prev) => ({ ...prev, [id]: !prev[id] }));
+  const handleQuickBuyToInventory = (item: ShoppingListItem) => {
+    if (item.toBuyQuantity <= 0) return;
+    adjustIngredientStock(item.ingredient.id, item.toBuyQuantity);
   };
 
   const openPriceCapture = (item: ShoppingListItem) => {
     setPricingItem(item);
-    setPaidQty(String(item.totalQuantity));
+    const defaultQty =
+      item.toBuyQuantity > 0 ? item.toBuyQuantity : item.totalQuantity;
+    setPaidQty(String(defaultQty));
     setPaidTotal(
-      item.estimatedCost > 0 ? String(Math.round(item.estimatedCost)) : ""
+      item.latestUnitPrice > 0
+        ? String(Math.round(defaultQty * item.latestUnitPrice))
+        : ""
     );
     setPriceNote("Compra en mercado");
   };
@@ -75,8 +83,8 @@ export default function ComprasPage() {
     e.preventDefault();
     if (!pricingItem) return;
     const price = parseFloat(paidTotal);
-    const qty = parseFloat(paidQty) || 1;
-    if (isNaN(price) || price <= 0) return;
+    const qty = parseFloat(paidQty) || 0;
+    if (isNaN(price) || price <= 0 || qty <= 0) return;
 
     addPriceEntry({
       ingredientId: pricingItem.ingredient.id,
@@ -89,7 +97,8 @@ export default function ComprasPage() {
       recordedAt: new Date().toISOString().slice(0, 10),
       notes: priceNote.trim(),
     });
-    setCheckedIds((prev) => ({ ...prev, [pricingItem.ingredient.id]: true }));
+    // Automatically add purchased quantity to inventory!
+    adjustIngredientStock(pricingItem.ingredient.id, qty);
     setPricingItem(null);
   };
 
@@ -114,16 +123,18 @@ export default function ComprasPage() {
       <div className="grid grid-cols-3 gap-3">
         <div className="bg-white border border-slate-200 rounded-xl px-4 py-3">
           <p className="text-[11px] font-medium text-slate-500">
-            Presupuesto est.
+            Falta gastar (est.)
           </p>
           <p className="text-lg font-semibold text-slate-900 tabular-nums">
             {formatMXN(totalEstimatedBudget)}
           </p>
         </div>
         <div className="bg-white border border-slate-200 rounded-xl px-4 py-3">
-          <p className="text-[11px] font-medium text-slate-500">Comprados</p>
+          <p className="text-[11px] font-medium text-slate-500">
+            Cubiertos en stock
+          </p>
           <p className="text-lg font-semibold text-emerald-600 tabular-nums">
-            {boughtCount} / {items.length}
+            {coveredCount} / {items.length}
           </p>
         </div>
         <div className="bg-white border border-slate-200 rounded-xl px-4 py-3">
@@ -141,14 +152,15 @@ export default function ComprasPage() {
       ) : (
         <div className="space-y-4">
           {groupedBySupplier.map(([key, group]) => {
+            const pendingItems = group.items.filter((i) => i.toBuyQuantity > 0);
             const groupTotal = group.items.reduce(
               (s, i) => s + i.estimatedCost,
               0
             );
-            const waList = `Hola ${group.supplierName}, pedido de insumos:\n${group.items
+            const waList = `Hola ${group.supplierName}, pedido de insumos:\n${pendingItems
               .map(
                 (i) =>
-                  `• ${i.totalQuantity} ${i.unit} de ${i.ingredient.name}`
+                  `• ${i.toBuyQuantity} ${i.unit} de ${i.ingredient.name}`
               )
               .join("\n")}`;
 
@@ -172,7 +184,7 @@ export default function ComprasPage() {
                     <span className="text-xs font-semibold text-slate-700 tabular-nums">
                       {formatMXN(groupTotal)}
                     </span>
-                    {group.phone && (
+                    {group.phone && pendingItems.length > 0 && (
                       <a
                         href={buildWhatsAppUrl(group.phone, waList)}
                         target="_blank"
@@ -186,60 +198,99 @@ export default function ComprasPage() {
                   </div>
                 </div>
 
-                <table className="w-full text-left text-xs">
-                  <tbody className="divide-y divide-slate-100">
-                    {group.items.map((item) => {
-                      const checked = Boolean(checkedIds[item.ingredient.id]);
-                      return (
-                        <tr
-                          key={item.ingredient.id}
-                          className={
-                            checked ? "bg-emerald-50/40" : "hover:bg-slate-50"
-                          }
-                        >
-                          <td className="py-2.5 px-4">
-                            <button
-                              type="button"
-                              onClick={() => toggleChecked(item.ingredient.id)}
-                              className="flex items-center gap-2.5 text-left"
-                            >
-                              {checked ? (
-                                <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-                              ) : (
-                                <Circle className="h-4 w-4 text-slate-300 shrink-0" />
-                              )}
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-slate-100 text-[10px] uppercase tracking-wider text-slate-400">
+                      <tr>
+                        <th className="py-2 px-4 font-semibold">Insumo</th>
+                        <th className="py-2 px-3 font-semibold text-right">
+                          Necesario
+                        </th>
+                        <th className="py-2 px-3 font-semibold text-right">
+                          En stock
+                        </th>
+                        <th className="py-2 px-3 font-semibold text-right">
+                          Por comprar
+                        </th>
+                        <th className="py-2 px-3 font-semibold text-right hidden sm:table-cell">
+                          Est.
+                        </th>
+                        <th className="py-2 px-4 font-semibold text-right">
+                          Acción
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {group.items.map((item) => {
+                        const covered = item.toBuyQuantity === 0;
+                        return (
+                          <tr
+                            key={item.ingredient.id}
+                            className={
+                              covered ? "bg-emerald-50/35" : "hover:bg-slate-50"
+                            }
+                          >
+                            <td className="py-2.5 px-4 font-medium text-slate-900">
                               <span
-                                className={`font-medium ${
-                                  checked
-                                    ? "line-through text-slate-400"
-                                    : "text-slate-900"
-                                }`}
+                                className={
+                                  covered ? "text-slate-400 line-through" : ""
+                                }
                               >
                                 {item.ingredient.name}
                               </span>
-                            </button>
-                          </td>
-                          <td className="py-2.5 px-3 text-right font-semibold text-slate-900 tabular-nums whitespace-nowrap">
-                            {item.totalQuantity} {item.unit}
-                          </td>
-                          <td className="py-2.5 px-3 text-right text-slate-500 tabular-nums whitespace-nowrap">
-                            {formatMXN(item.estimatedCost)}
-                          </td>
-                          <td className="py-2.5 px-4 text-right">
-                            <button
-                              type="button"
-                              onClick={() => openPriceCapture(item)}
-                              className="h-7 px-2.5 rounded-md border border-slate-200 bg-white text-[11px] font-medium text-slate-700 inline-flex items-center gap-1 hover:bg-slate-50"
-                            >
-                              <TrendingUp className="h-3 w-3 text-indigo-600" />
-                              Precio
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                            </td>
+                            <td className="py-2.5 px-3 text-right text-slate-600 tabular-nums whitespace-nowrap">
+                              {item.totalQuantity} {item.unit}
+                            </td>
+                            <td className="py-2.5 px-3 text-right text-emerald-700 font-medium tabular-nums whitespace-nowrap">
+                              {item.stockQuantity} {item.unit}
+                            </td>
+                            <td className="py-2.5 px-3 text-right font-semibold tabular-nums whitespace-nowrap">
+                              {covered ? (
+                                <span className="inline-flex items-center gap-1 text-emerald-600 text-[11px]">
+                                  <CheckCircle2 className="h-3.5 w-3.5" />
+                                  Listo
+                                </span>
+                              ) : (
+                                <span className="text-indigo-600">
+                                  {item.toBuyQuantity} {item.unit}
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-2.5 px-3 text-right text-slate-500 tabular-nums whitespace-nowrap hidden sm:table-cell">
+                              {covered ? "—" : formatMXN(item.estimatedCost)}
+                            </td>
+                            <td className="py-2.5 px-4 text-right whitespace-nowrap">
+                              <div className="inline-flex items-center gap-1.5">
+                                {!covered && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      handleQuickBuyToInventory(item)
+                                    }
+                                    title="Marcar comprado y sumar al inventario"
+                                    className="h-7 px-2.5 rounded-md bg-slate-900 text-white text-[11px] font-medium inline-flex items-center gap-1 hover:bg-slate-800"
+                                  >
+                                    <PackagePlus className="h-3 w-3" />
+                                    Comprado
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => openPriceCapture(item)}
+                                  className="h-7 px-2 rounded-md border border-slate-200 bg-white text-[11px] font-medium text-slate-700 inline-flex items-center gap-1 hover:bg-slate-50"
+                                >
+                                  <TrendingUp className="h-3 w-3 text-indigo-600" />
+                                  Precio
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
               </section>
             );
           })}
@@ -288,7 +339,7 @@ export default function ComprasPage() {
                 </div>
                 <div>
                   <label className="block text-[11px] font-semibold uppercase text-slate-500 mb-1">
-                    Cant. ({pricingItem.unit})
+                    Comprado ({pricingItem.unit})
                   </label>
                   <input
                     type="number"
@@ -305,7 +356,7 @@ export default function ComprasPage() {
                 type="submit"
                 className="w-full h-10 rounded-lg bg-slate-900 text-white font-medium text-sm hover:bg-slate-800"
               >
-                Guardar y marcar comprado
+                Guardar precio y sumar a inventario
               </button>
             </form>
           </div>

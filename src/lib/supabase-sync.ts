@@ -109,6 +109,7 @@ export async function fetchAllFromSupabase(
     name: r.name,
     category: r.category as IngredientCategory,
     baseUnit: r.base_unit as BaseUnit,
+    stockQuantity: Number(r.stock_quantity ?? 0),
     preferredSupplierId: r.preferred_supplier_id ?? undefined,
     notes: r.notes ?? "",
     createdAt: r.created_at,
@@ -367,6 +368,7 @@ export async function sbInsertIngredient(sb: SupabaseClient, i: Ingredient) {
     name: i.name,
     category: i.category,
     base_unit: i.baseUnit,
+    stock_quantity: i.stockQuantity ?? 0,
     preferred_supplier_id: i.preferredSupplierId ?? null,
     notes: i.notes,
   });
@@ -381,6 +383,7 @@ export async function sbUpdateIngredient(
   if (patch.name !== undefined) row.name = patch.name;
   if (patch.category !== undefined) row.category = patch.category;
   if (patch.baseUnit !== undefined) row.base_unit = patch.baseUnit;
+  if (patch.stockQuantity !== undefined) row.stock_quantity = patch.stockQuantity;
   if (patch.preferredSupplierId !== undefined)
     row.preferred_supplier_id = patch.preferredSupplierId ?? null;
   if (patch.notes !== undefined) row.notes = patch.notes;

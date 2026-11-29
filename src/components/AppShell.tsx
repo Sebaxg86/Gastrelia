@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -9,7 +9,6 @@ import {
   Store,
   BookOpen,
   CalendarRange,
-  Plus,
   ChefHat,
   ShoppingBag,
   ShoppingCart,
@@ -19,7 +18,7 @@ import {
   HardDrive,
 } from "lucide-react";
 import { useGastrelia } from "@/lib/store";
-import { QuickCaptureModal } from "@/components/QuickCaptureModal";
+import { FloatingActionHub } from "@/components/FloatingActionHub";
 
 interface NavItem {
   href: string;
@@ -68,7 +67,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { seasons, activeSeason, setActiveSeasonId, storageMode } =
     useGastrelia();
-  const [quickOpen, setQuickOpen] = useState(false);
 
   return (
     <div className="min-h-dvh flex flex-col lg:flex-row bg-slate-50 text-slate-900">
@@ -89,8 +87,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </span>
         </div>
 
-        {/* Season Switcher + Quick Action */}
-        <div className="p-3.5 space-y-2 border-b border-slate-100">
+        {/* Season Switcher */}
+        <div className="p-3.5 border-b border-slate-100">
           <select
             value={activeSeason?.id ?? ""}
             onChange={(e) => setActiveSeasonId(e.target.value)}
@@ -103,15 +101,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </option>
             ))}
           </select>
-
-          <button
-            type="button"
-            onClick={() => setQuickOpen(true)}
-            className="w-full h-9 rounded-lg bg-slate-900 text-white font-medium text-xs flex items-center justify-center gap-1.5 hover:bg-slate-800 active:scale-[0.99] transition"
-          >
-            <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
-            Anotar rápido
-          </button>
         </div>
 
         {/* Grouped Navigation */}
@@ -213,14 +202,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             >
               <BookOpen className="h-4 w-4" />
             </Link>
-            <button
-              type="button"
-              onClick={() => setQuickOpen(true)}
-              className="h-9 px-3 rounded-lg bg-slate-900 text-white font-medium text-xs flex items-center gap-1"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Anotar
-            </button>
           </div>
         </div>
       </header>
@@ -270,10 +251,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </nav>
 
-      <QuickCaptureModal
-        isOpen={quickOpen}
-        onClose={() => setQuickOpen(false)}
-      />
+      <FloatingActionHub />
     </div>
   );
 }

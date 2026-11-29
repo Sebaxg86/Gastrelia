@@ -108,10 +108,12 @@ export interface KitchenRecipeBatch {
 export interface ShoppingListItem {
   ingredient: Ingredient;
   supplier?: Supplier;
-  totalQuantity: number;
+  totalQuantity: number; // total required across orders
+  stockQuantity: number; // already in inventory
+  toBuyQuantity: number; // max(0, totalQuantity - stockQuantity)
   unit: Ingredient["baseUnit"];
   latestUnitPrice: number;
-  estimatedCost: number;
+  estimatedCost: number; // toBuyQuantity * latestUnitPrice
   usedInCount: number;
 }
 
@@ -175,9 +177,15 @@ interface GastreliaContextValue extends GastreliaState {
   updateSupplier: (id: string, patch: Partial<Supplier>) => void;
   deleteSupplier: (id: string) => void;
 
-  // Ingredients
-  addIngredient: (data: Omit<Ingredient, "id" | "createdAt">) => Ingredient;
+  // Ingredients & Inventory
+  addIngredient: (
+    data: Omit<Ingredient, "id" | "createdAt" | "stockQuantity"> & {
+      stockQuantity?: number;
+    }
+  ) => Ingredient;
   updateIngredient: (id: string, patch: Partial<Ingredient>) => void;
+  adjustIngredientStock: (id: string, delta: number) => void;
+  setIngredientStock: (id: string, quantity: number) => void;
   deleteIngredient: (id: string) => void;
 
   // Prices
@@ -452,21 +460,29 @@ export function GastreliaProvider({ children }: { children: React.ReactNode }) {
     if (sb) void sbDeleteSupplier(sb, id);
   }, []);
 
-  // Ingredients
-  const addIngredient = useCallback((data: Omit<Ingredient, "id" | "createdAt">) => {
-    const created: Ingredient = {
-      ...data,
-      id: makeUuid(),
-      createdAt: new Date().toISOString(),
-    };
-    setState((prev) => ({
-      ...prev,
-      ingredients: [created, ...prev.ingredients],
-    }));
-    const sb = getSupabaseClient();
-    if (sb) void sbInsertIngredient(sb, created);
-    return created;
-  }, []);
+  // Ingredients & Inventory
+  const addIngredient = useCallback(
+    (
+      data: Omit<Ingredient, "id" | "createdAt" | "stockQuantity"> & {
+        stockQuantity?: number;
+      }
+    ) => {
+      const created: Ingredient = {
+        ...data,
+        stockQuantity: data.stockQuantity ?? 0,
+        id: makeUuid(),
+        createdAt: new Date().toISOString(),
+      };
+      setState((prev) => ({
+        ...prev,
+        ingredients: [created, ...prev.ingredients],
+      }));
+      const sb = getSupabaseClient();
+      if (sb) void sbInsertIngredient(sb, created);
+      return created;
+    },
+    []
+  );
 
   const updateIngredient = useCallback((id: string, patch: Partial<Ingredient>) => {
     setState((prev) => ({
@@ -477,6 +493,32 @@ export function GastreliaProvider({ children }: { children: React.ReactNode }) {
     }));
     const sb = getSupabaseClient();
     if (sb) void sbUpdateIngredient(sb, id, patch);
+  }, []);
+
+  const setIngredientStock = useCallback((id: string, quantity: number) => {
+    const safe = Math.max(0, Number(quantity.toFixed(3)));
+    setState((prev) => ({
+      ...prev,
+      ingredients: prev.ingredients.map((i) =>
+        i.id === id ? { ...i, stockQuantity: safe } : i
+      ),
+    }));
+    const sb = getSupabaseClient();
+    if (sb) void sbUpdateIngredient(sb, id, { stockQuantity: safe });
+  }, []);
+
+  const adjustIngredientStock = useCallback((id: string, delta: number) => {
+    let nextVal = 0;
+    setState((prev) => ({
+      ...prev,
+      ingredients: prev.ingredients.map((i) => {
+        if (i.id !== id) return i;
+        nextVal = Math.max(0, Number(((i.stockQuantity ?? 0) + delta).toFixed(3)));
+        return { ...i, stockQuantity: nextVal };
+      }),
+    }));
+    const sb = getSupabaseClient();
+    if (sb) void sbUpdateIngredient(sb, id, { stockQuantity: nextVal });
   }, []);
 
   const deleteIngredient = useCallback((id: string) => {
@@ -1007,13 +1049,20 @@ export function GastreliaProvider({ children }: { children: React.ReactNode }) {
         const priceSummary = getIngredientPriceSummary(ingredientId);
         const latestUnitPrice = priceSummary.latest?.unitPrice ?? 0;
         const totalQuantity = Number(data.qty.toFixed(3));
+        const stockQuantity = Number((ingredient.stockQuantity ?? 0).toFixed(3));
+        const toBuyQuantity = Math.max(
+          0,
+          Number((totalQuantity - stockQuantity).toFixed(3))
+        );
         result.push({
           ingredient,
           supplier,
           totalQuantity,
+          stockQuantity,
+          toBuyQuantity,
           unit: ingredient.baseUnit,
           latestUnitPrice,
-          estimatedCost: Number((totalQuantity * latestUnitPrice).toFixed(2)),
+          estimatedCost: Number((toBuyQuantity * latestUnitPrice).toFixed(2)),
           usedInCount: data.count,
         });
       }
@@ -1316,6 +1365,8 @@ export function GastreliaProvider({ children }: { children: React.ReactNode }) {
       deleteSupplier,
       addIngredient,
       updateIngredient,
+      adjustIngredientStock,
+      setIngredientStock,
       deleteIngredient,
       addPriceEntry,
       deletePriceEntry,
@@ -1360,6 +1411,8 @@ export function GastreliaProvider({ children }: { children: React.ReactNode }) {
       deleteSupplier,
       addIngredient,
       updateIngredient,
+      adjustIngredientStock,
+      setIngredientStock,
       deleteIngredient,
       addPriceEntry,
       deletePriceEntry,

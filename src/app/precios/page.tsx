@@ -23,6 +23,8 @@ export default function PreciosPage() {
     activeSeason,
     addIngredient,
     deleteIngredient,
+    adjustIngredientStock,
+    setIngredientStock,
     addPriceEntry,
     deletePriceEntry,
     getIngredientPriceSummary,
@@ -212,13 +214,13 @@ export default function PreciosPage() {
                     Proveedor
                   </th>
                   <th className="py-2.5 px-3 font-semibold text-right">
-                    Actual
+                    Stock
                   </th>
                   <th className="py-2.5 px-3 font-semibold text-right">
-                    Cambio
+                    Actual
                   </th>
                   <th className="py-2.5 px-4 font-semibold text-right">
-                    Reg.
+                    Cambio
                   </th>
                 </tr>
               </thead>
@@ -257,6 +259,17 @@ export default function PreciosPage() {
                       <td className="py-3 px-3 text-slate-600 hidden sm:table-cell">
                         {sup?.name ?? "—"}
                       </td>
+                      <td className="py-3 px-3 text-right tabular-nums whitespace-nowrap">
+                        <span
+                          className={`inline-block px-2 py-0.5 rounded font-medium ${
+                            (ing.stockQuantity ?? 0) > 0
+                              ? "bg-emerald-50 text-emerald-700"
+                              : "bg-slate-100 text-slate-500"
+                          }`}
+                        >
+                          {ing.stockQuantity ?? 0} {ing.baseUnit}
+                        </span>
+                      </td>
                       <td className="py-3 px-3 text-right font-semibold text-slate-900 tabular-nums whitespace-nowrap">
                         {summary.latest
                           ? formatMXN(summary.latest.unitPrice)
@@ -265,7 +278,7 @@ export default function PreciosPage() {
                           /{ing.baseUnit}
                         </span>
                       </td>
-                      <td className="py-3 px-3 text-right tabular-nums">
+                      <td className="py-3 px-4 text-right tabular-nums">
                         {summary.changePct !== null ? (
                           <span
                             className={`inline-block text-[11px] font-semibold px-1.5 py-0.5 rounded ${
@@ -282,9 +295,6 @@ export default function PreciosPage() {
                         ) : (
                           <span className="text-slate-300">—</span>
                         )}
-                      </td>
-                      <td className="py-3 px-4 text-right text-slate-500 tabular-nums">
-                        {summary.historyCount}
                       </td>
                     </tr>
                   );
@@ -348,6 +358,49 @@ export default function PreciosPage() {
                     aria-label="Eliminar insumo"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Quick Inventory Control Strip */}
+              <div className="px-4 py-2.5 bg-slate-50/70 border-b border-slate-200 flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                  Inventario actual
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      adjustIngredientStock(selectedIngredient.id, -1)
+                    }
+                    className="h-7 w-7 rounded-md border border-slate-200 bg-white text-slate-700 font-semibold hover:bg-slate-100"
+                  >
+                    −
+                  </button>
+                  <input
+                    type="number"
+                    step="0.5"
+                    min="0"
+                    value={selectedIngredient.stockQuantity ?? 0}
+                    onChange={(e) => {
+                      const v = parseFloat(e.target.value);
+                      if (!isNaN(v) && v >= 0) {
+                        setIngredientStock(selectedIngredient.id, v);
+                      }
+                    }}
+                    className="w-16 h-7 rounded-md border border-slate-200 bg-white text-center text-xs font-semibold text-slate-900 tabular-nums"
+                  />
+                  <span className="text-xs text-slate-500">
+                    {selectedIngredient.baseUnit}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      adjustIngredientStock(selectedIngredient.id, 1)
+                    }
+                    className="h-7 w-7 rounded-md border border-slate-200 bg-white text-slate-700 font-semibold hover:bg-slate-100"
+                  >
+                    +
                   </button>
                 </div>
               </div>
