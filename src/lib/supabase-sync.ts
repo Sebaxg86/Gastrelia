@@ -22,6 +22,9 @@ import type {
   SeasonStatus,
   Supplier,
   SupplierCategory,
+  Transaction,
+  TransactionCategory,
+  TransactionType,
 } from "@/types/gastrelia";
 
 export interface FullRemoteData {
@@ -34,6 +37,7 @@ export interface FullRemoteData {
   packages: ChristmasPackage[];
   clients: Client[];
   orders: Order[];
+  transactions: Transaction[];
 }
 
 export async function fetchAllFromSupabase(
@@ -53,6 +57,7 @@ export async function fetchAllFromSupabase(
     ordersRes,
     orderItemsRes,
     orderPaymentsRes,
+    transactionsRes,
   ] = await Promise.all([
     sb.from("seasons").select("*").order("year", { ascending: false }),
     sb.from("suppliers").select("*").order("created_at", { ascending: false }),
@@ -70,6 +75,7 @@ export async function fetchAllFromSupabase(
     sb.from("orders").select("*").order("delivery_date", { ascending: true }),
     sb.from("order_items").select("*"),
     sb.from("order_payments").select("*").order("paid_at", { ascending: false }),
+    sb.from("transactions").select("*").order("occurred_at", { ascending: false }),
   ]);
 
   const seasons: Season[] = (seasonsRes.data ?? []).map((r) => ({
@@ -254,6 +260,20 @@ export async function fetchAllFromSupabase(
     updatedAt: r.updated_at,
   }));
 
+  const transactions: Transaction[] = (transactionsRes.data ?? []).map((r) => ({
+    id: r.id,
+    seasonId: r.season_id,
+    type: r.type as TransactionType,
+    category: r.category as TransactionCategory,
+    amount: Number(r.amount),
+    paymentMethod: r.payment_method as PaymentMethod,
+    occurredAt: r.occurred_at,
+    supplierId: r.supplier_id ?? undefined,
+    description: r.description ?? "",
+    receiptDataUrl: r.receipt_url ?? undefined,
+    createdAt: r.created_at,
+  }));
+
   return {
     seasons,
     suppliers,
@@ -264,6 +284,7 @@ export async function fetchAllFromSupabase(
     packages,
     clients,
     orders,
+    transactions,
   };
 }
 
@@ -560,6 +581,29 @@ export async function sbDeleteOrderPayment(sb: SupabaseClient, id: string) {
   await sb.from("order_payments").delete().eq("id", id);
 }
 
+// Fase 4: Transactions
+export async function sbInsertTransaction(
+  sb: SupabaseClient,
+  t: Transaction
+) {
+  await sb.from("transactions").insert({
+    id: t.id,
+    season_id: t.seasonId,
+    type: t.type,
+    category: t.category,
+    amount: t.amount,
+    payment_method: t.paymentMethod,
+    occurred_at: t.occurredAt,
+    supplier_id: t.supplierId ?? null,
+    description: t.description,
+    receipt_url: t.receiptDataUrl ?? null,
+  });
+}
+
+export async function sbDeleteTransaction(sb: SupabaseClient, id: string) {
+  await sb.from("transactions").delete().eq("id", id);
+}
+
 /**
  * Si la base de datos remota está completamente vacía, inserta los datos de
  * ejemplo con UUIDs reales para que la app arranque lista para probarse.
@@ -675,6 +719,14 @@ export async function seedRemoteDatabase(
     }
   }
 
+  const transactions: Transaction[] = seed.transactions.map((t) => ({
+    ...t,
+    id: mapId(t.id)!,
+    seasonId: mapId(t.seasonId)!,
+    supplierId: mapId(t.supplierId),
+  }));
+  for (const tx of transactions) await sbInsertTransaction(sb, tx);
+
   return {
     seasons,
     suppliers,
@@ -685,5 +737,6 @@ export async function seedRemoteDatabase(
     packages,
     clients,
     orders,
+    transactions,
   };
 }

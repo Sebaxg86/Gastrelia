@@ -18,6 +18,7 @@ import {
   SEED_RECIPES,
   SEED_SEASONS,
   SEED_SUPPLIERS,
+  SEED_TRANSACTIONS,
 } from "@/lib/seed-data";
 import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase";
 import {
@@ -32,12 +33,14 @@ import {
   sbDeleteRecipe,
   sbDeleteSeason,
   sbDeleteSupplier,
+  sbDeleteTransaction,
   sbInsertIngredient,
   sbInsertNote,
   sbInsertOrderPayment,
   sbInsertPriceEntry,
   sbInsertSeason,
   sbInsertSupplier,
+  sbInsertTransaction,
   sbUpdateIngredient,
   sbUpdateNote,
   sbUpdateSeason,
@@ -52,6 +55,7 @@ import {
   calculateNormalizedUnitPrice,
   calculateSuggestedPrice,
   convertQuantityToBaseUnit,
+  getOrderPaidAmount,
   type ChristmasPackage,
   type Client,
   type Ingredient,
@@ -62,6 +66,8 @@ import {
   type Recipe,
   type Season,
   type Supplier,
+  type Transaction,
+  type TransactionCategory,
 } from "@/types/gastrelia";
 
 const STORAGE_KEY = "gastrelia_state_v2";
@@ -77,6 +83,26 @@ interface GastreliaState {
   packages: ChristmasPackage[];
   clients: Client[];
   orders: Order[];
+  transactions: Transaction[];
+}
+
+export interface SeasonFinancialSummary {
+  ordersCount: number;
+  totalSoldOrders: number;
+  orderPaymentsIncome: number;
+  manualIncome: number;
+  totalIncome: number;
+  pendingReceivable: number;
+  totalExpenses: number;
+  netProfit: number;
+  marginPct: number | null;
+  expensesByCategory: { category: TransactionCategory; amount: number }[];
+}
+
+export interface KitchenRecipeBatch {
+  recipe: Recipe;
+  totalBatches: number;
+  totalYield: number;
 }
 
 export interface ShoppingListItem {
@@ -198,6 +224,15 @@ interface GastreliaContextValue extends GastreliaState {
     includeQuoted?: boolean
   ) => ShoppingListItem[];
 
+  // Accounting & Kitchen (Fase 4)
+  addTransaction: (data: Omit<Transaction, "id" | "createdAt">) => Transaction;
+  deleteTransaction: (id: string) => void;
+  getSeasonFinancialSummary: (seasonId: string) => SeasonFinancialSummary;
+  getKitchenProductionForSeason: (
+    seasonId: string,
+    includeQuoted?: boolean
+  ) => KitchenRecipeBatch[];
+
   // Utility
   resetDemoData: () => void;
 }
@@ -213,6 +248,7 @@ const DEFAULT_STATE: GastreliaState = {
   packages: SEED_PACKAGES,
   clients: SEED_CLIENTS,
   orders: SEED_ORDERS,
+  transactions: SEED_TRANSACTIONS,
 };
 
 function makeUuid(): string {
@@ -257,6 +293,7 @@ export function GastreliaProvider({ children }: { children: React.ReactNode }) {
               packages: SEED_PACKAGES,
               clients: SEED_CLIENTS,
               orders: SEED_ORDERS,
+              transactions: SEED_TRANSACTIONS,
             });
           }
 
@@ -310,6 +347,9 @@ export function GastreliaProvider({ children }: { children: React.ReactNode }) {
             orders: parsed.orders?.length
               ? parsed.orders
               : DEFAULT_STATE.orders,
+            transactions: parsed.transactions?.length
+              ? parsed.transactions
+              : DEFAULT_STATE.transactions,
           });
         }
       } catch {
@@ -992,6 +1032,181 @@ export function GastreliaProvider({ children }: { children: React.ReactNode }) {
     ]
   );
 
+  // Accounting & Kitchen (Fase 4)
+  const addTransaction = useCallback(
+    (data: Omit<Transaction, "id" | "createdAt">) => {
+      const created: Transaction = {
+        ...data,
+        id: makeUuid(),
+        createdAt: new Date().toISOString(),
+      };
+      setState((prev) => ({
+        ...prev,
+        transactions: [created, ...prev.transactions],
+      }));
+      const sb = getSupabaseClient();
+      if (sb) void sbInsertTransaction(sb, created);
+      return created;
+    },
+    []
+  );
+
+  const deleteTransaction = useCallback((id: string) => {
+    setState((prev) => ({
+      ...prev,
+      transactions: prev.transactions.filter((t) => t.id !== id),
+    }));
+    const sb = getSupabaseClient();
+    if (sb) void sbDeleteTransaction(sb, id);
+  }, []);
+
+  const getSeasonFinancialSummary = useCallback(
+    (seasonId: string): SeasonFinancialSummary => {
+      const validOrders = state.orders.filter(
+        (o) => o.seasonId === seasonId && o.status !== "cancelled"
+      );
+      const totalSoldOrders = Number(
+        validOrders.reduce((s, o) => s + o.totalAmount, 0).toFixed(2)
+      );
+      const orderPaymentsIncome = Number(
+        validOrders.reduce((s, o) => s + getOrderPaidAmount(o), 0).toFixed(2)
+      );
+      const pendingReceivable = Math.max(
+        0,
+        Number((totalSoldOrders - orderPaymentsIncome).toFixed(2))
+      );
+
+      const seasonTxs = state.transactions.filter(
+        (t) => t.seasonId === seasonId
+      );
+      const manualIncome = Number(
+        seasonTxs
+          .filter((t) => t.type === "income")
+          .reduce((s, t) => s + t.amount, 0)
+          .toFixed(2)
+      );
+      const totalExpenses = Number(
+        seasonTxs
+          .filter((t) => t.type === "expense")
+          .reduce((s, t) => s + t.amount, 0)
+          .toFixed(2)
+      );
+
+      const catMap = new Map<TransactionCategory, number>();
+      for (const tx of seasonTxs) {
+        if (tx.type !== "expense") continue;
+        catMap.set(tx.category, (catMap.get(tx.category) ?? 0) + tx.amount);
+      }
+      const expensesByCategory = Array.from(catMap.entries())
+        .map(([category, amount]) => ({
+          category,
+          amount: Number(amount.toFixed(2)),
+        }))
+        .sort((a, b) => b.amount - a.amount);
+
+      const totalIncome = Number((orderPaymentsIncome + manualIncome).toFixed(2));
+      const netProfit = Number((totalIncome - totalExpenses).toFixed(2));
+      const marginPct =
+        totalIncome > 0
+          ? Number(((netProfit / totalIncome) * 100).toFixed(1))
+          : null;
+
+      return {
+        ordersCount: validOrders.length,
+        totalSoldOrders,
+        orderPaymentsIncome,
+        manualIncome,
+        totalIncome,
+        pendingReceivable,
+        totalExpenses,
+        netProfit,
+        marginPct,
+        expensesByCategory,
+      };
+    },
+    [state.orders, state.transactions]
+  );
+
+  const getKitchenProductionForSeason = useCallback(
+    (seasonId: string, includeQuoted = false): KitchenRecipeBatch[] => {
+      const eligibleStatuses = includeQuoted
+        ? new Set(["quoted", "confirmed", "preparing", "ready"])
+        : new Set(["confirmed", "preparing", "ready"]);
+
+      const targetOrders = state.orders.filter(
+        (o) => o.seasonId === seasonId && eligibleStatuses.has(o.status)
+      );
+
+      const batchMap = new Map<string, number>();
+
+      const addRecipeBatch = (
+        recipeId: string,
+        batches: number,
+        visited: Set<string>
+      ) => {
+        if (visited.has(recipeId)) return;
+        const recipe = state.recipes.find((r) => r.id === recipeId);
+        if (!recipe) return;
+        batchMap.set(recipeId, (batchMap.get(recipeId) ?? 0) + batches);
+
+        const nextVisited = new Set(visited);
+        nextVisited.add(recipeId);
+        for (const item of recipe.items) {
+          if (item.subrecipeId) {
+            const sub = state.recipes.find((r) => r.id === item.subrecipeId);
+            if (sub && sub.yieldQuantity > 0) {
+              addRecipeBatch(
+                sub.id,
+                (item.quantity * batches) / sub.yieldQuantity,
+                nextVisited
+              );
+            }
+          }
+        }
+      };
+
+      for (const order of targetOrders) {
+        for (const item of order.items) {
+          if (item.packageId) {
+            const pkg = state.packages.find((p) => p.id === item.packageId);
+            if (pkg) {
+              for (const pItem of pkg.items) {
+                if (pItem.recipeId) {
+                  addRecipeBatch(
+                    pItem.recipeId,
+                    pItem.quantity * item.quantity,
+                    new Set()
+                  );
+                }
+              }
+            }
+          } else if (item.recipeId) {
+            addRecipeBatch(item.recipeId, item.quantity, new Set());
+          }
+        }
+      }
+
+      const result: KitchenRecipeBatch[] = [];
+      for (const [recipeId, totalBatches] of batchMap.entries()) {
+        const recipe = state.recipes.find((r) => r.id === recipeId);
+        if (!recipe) continue;
+        result.push({
+          recipe,
+          totalBatches: Number(totalBatches.toFixed(2)),
+          totalYield: Number((totalBatches * recipe.yieldQuantity).toFixed(2)),
+        });
+      }
+
+      return result.sort((a, b) => {
+        if (a.recipe.isSubrecipe !== b.recipe.isSubrecipe) {
+          return Number(a.recipe.isSubrecipe) - Number(b.recipe.isSubrecipe);
+        }
+        return b.totalBatches - a.totalBatches;
+      });
+    },
+    [state.orders, state.packages, state.recipes]
+  );
+
   const getPackageCostSummary = useCallback(
     (packageId: string): PackageCostSummary => {
       const pkg = state.packages.find((p) => p.id === packageId);
@@ -1126,6 +1341,10 @@ export function GastreliaProvider({ children }: { children: React.ReactNode }) {
       addOrderPayment,
       deleteOrderPayment,
       getShoppingListForSeason,
+      addTransaction,
+      deleteTransaction,
+      getSeasonFinancialSummary,
+      getKitchenProductionForSeason,
       resetDemoData,
     }),
     [
@@ -1166,6 +1385,10 @@ export function GastreliaProvider({ children }: { children: React.ReactNode }) {
       addOrderPayment,
       deleteOrderPayment,
       getShoppingListForSeason,
+      addTransaction,
+      deleteTransaction,
+      getSeasonFinancialSummary,
+      getKitchenProductionForSeason,
       resetDemoData,
     ]
   );

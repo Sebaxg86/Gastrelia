@@ -4,7 +4,6 @@ import React, { useMemo } from "react";
 import Link from "next/link";
 import {
   Store,
-  BookOpen,
   ArrowRight,
   Pin,
   MessageCircle,
@@ -13,6 +12,8 @@ import {
   ChefHat,
   ShoppingBag,
   ShoppingCart,
+  Wallet,
+  Flame,
 } from "lucide-react";
 import { useGastrelia } from "@/lib/store";
 import { buildWhatsAppUrl, formatMXN } from "@/types/gastrelia";
@@ -27,7 +28,13 @@ export default function DashboardPage() {
     packages,
     orders,
     getIngredientPriceSummary,
+    getSeasonFinancialSummary,
   } = useGastrelia();
+
+  const financial = useMemo(
+    () => (activeSeason ? getSeasonFinancialSummary(activeSeason.id) : null),
+    [activeSeason, getSeasonFinancialSummary]
+  );
 
   const seasonOrders = useMemo(
     () =>
@@ -97,11 +104,18 @@ export default function DashboardPage() {
               Pedidos
             </Link>
             <Link
+              href="/cocina"
+              className="min-h-[46px] px-4 rounded-xl bg-white/12 text-white border border-white/20 font-semibold text-sm flex items-center gap-2 hover:bg-white/20 transition"
+            >
+              <Flame className="h-4 w-4 text-[#D4A373]" />
+              Hoja de cocina
+            </Link>
+            <Link
               href="/compras"
               className="min-h-[46px] px-4 rounded-xl bg-white/12 text-white border border-white/20 font-semibold text-sm flex items-center gap-2 hover:bg-white/20 transition"
             >
               <ShoppingCart className="h-4 w-4" />
-              Lista de compras
+              Compras
             </Link>
           </div>
         </div>
@@ -155,17 +169,17 @@ export default function DashboardPage() {
         </Link>
 
         <Link
-          href="/cuaderno"
+          href="/finanzas"
           className="rounded-3xl bg-white border border-[#E7DDD0] p-4 sm:p-5 hover:border-[#C6924A] transition"
         >
-          <div className="h-10 w-10 rounded-2xl bg-[#1E3A2F]/10 text-[#1E3A2F] flex items-center justify-center">
-            <BookOpen className="h-5 w-5" />
+          <div className="h-10 w-10 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
+            <Wallet className="h-5 w-5" />
           </div>
-          <p className="text-2xl sm:text-3xl font-bold text-[#231F1D] mt-3 tabular-nums">
-            {notes.length}
+          <p className="text-xl sm:text-2xl font-bold text-[#1E3A2F] mt-3 tabular-nums">
+            {financial ? formatMXN(financial.netProfit) : "$0.00"}
           </p>
           <p className="text-xs font-medium text-[#6E655D] mt-0.5">
-            Notas en el cuaderno
+            Utilidad neta ({activeSeason?.year})
           </p>
         </Link>
       </section>

@@ -255,6 +255,55 @@ export function buildOrderWhatsAppSummary(params: {
   return lines.join("\n");
 }
 
+// ============================================================================
+// Fase 4: Contabilidad (Ingresos / Egresos) y Producción de Cocina
+// ============================================================================
+
+export type TransactionType = "income" | "expense";
+
+export type TransactionCategory =
+  | "insumos"
+  | "empaques"
+  | "gas_servicios"
+  | "ayudantes"
+  | "envios"
+  | "marketing"
+  | "venta_extra"
+  | "otros";
+
+export interface Transaction {
+  id: string;
+  seasonId: string;
+  type: TransactionType;
+  category: TransactionCategory;
+  amount: number;
+  paymentMethod: PaymentMethod;
+  occurredAt: string; // YYYY-MM-DD
+  supplierId?: string;
+  description: string;
+  receiptDataUrl?: string;
+  createdAt: string;
+}
+
+export const TRANSACTION_CATEGORIES: {
+  value: TransactionCategory;
+  label: string;
+  defaultType: TransactionType;
+}[] = [
+  { value: "insumos", label: "Insumos e Ingredientes", defaultType: "expense" },
+  { value: "empaques", label: "Empaques y Charolas", defaultType: "expense" },
+  { value: "gas_servicios", label: "Gas, Luz y Servicios", defaultType: "expense" },
+  { value: "ayudantes", label: "Ayudantes de Cocina", defaultType: "expense" },
+  { value: "envios", label: "Envíos y Gasolina", defaultType: "expense" },
+  { value: "marketing", label: "Publicidad / Menús", defaultType: "expense" },
+  { value: "venta_extra", label: "Venta Extra / Propina", defaultType: "income" },
+  { value: "otros", label: "Otros Movimientos", defaultType: "expense" },
+];
+
+export function getTransactionCategoryLabel(cat: TransactionCategory): string {
+  return TRANSACTION_CATEGORIES.find((c) => c.value === cat)?.label ?? cat;
+}
+
 export interface Season {
   id: string;
   name: string;

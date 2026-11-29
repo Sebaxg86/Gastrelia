@@ -14,6 +14,7 @@ import {
   ShoppingBag,
   ShoppingCart,
   Wallet,
+  Flame,
   Cloud,
   HardDrive,
   Sparkles,
@@ -29,6 +30,13 @@ const PRIMARY_NAV = [
     shortLabel: "Pedidos",
     icon: ShoppingBag,
     mobileTab: true,
+  },
+  {
+    href: "/cocina",
+    label: "Hoja de Cocina",
+    shortLabel: "Cocina",
+    icon: Flame,
+    mobileTab: false,
   },
   {
     href: "/compras",
@@ -49,7 +57,7 @@ const PRIMARY_NAV = [
     label: "Insumos y Precios",
     shortLabel: "Precios",
     icon: TrendingUp,
-    mobileTab: true,
+    mobileTab: false,
   },
   {
     href: "/proveedores",
@@ -57,6 +65,13 @@ const PRIMARY_NAV = [
     shortLabel: "Proveedores",
     icon: Store,
     mobileTab: false,
+  },
+  {
+    href: "/finanzas",
+    label: "Contabilidad",
+    shortLabel: "Finanzas",
+    icon: Wallet,
+    mobileTab: true,
   },
   {
     href: "/cuaderno",
@@ -72,10 +87,6 @@ const PRIMARY_NAV = [
     icon: CalendarRange,
     mobileTab: false,
   },
-];
-
-const UPCOMING_NAV = [
-  { label: "Contabilidad y Cocina", phase: "Fase 4", icon: Wallet },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -160,30 +171,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </Link>
             );
           })}
-
-          {/* Roadmap Preview */}
-          <div className="pt-5 pb-2 px-3">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#8AA598]">
-              Próximos módulos
-            </p>
-          </div>
-          {UPCOMING_NAV.map((item) => {
-            const Icon = item.icon;
-            return (
-              <div
-                key={item.label}
-                className="flex items-center justify-between px-3.5 min-h-[42px] rounded-xl text-sm text-[#9EB5A9]/80 cursor-default"
-              >
-                <div className="flex items-center gap-3">
-                  <Icon className="h-4 w-4 shrink-0 opacity-70" />
-                  <span>{item.label}</span>
-                </div>
-                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white/10 text-[#D4A373]">
-                  {item.phase}
-                </span>
-              </div>
-            );
-          })}
         </nav>
 
         {/* Footer Sync Indicator */}
@@ -236,23 +223,30 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
           <div className="flex items-center gap-1.5 shrink-0">
             <Link
+              href="/precios"
+              aria-label="Insumos y precios"
+              className="h-10 w-10 rounded-xl bg-white/10 text-[#F3E5D0] flex items-center justify-center active:scale-95 transition"
+            >
+              <TrendingUp className="h-4 w-4" />
+            </Link>
+            <Link
+              href="/cocina"
+              aria-label="Hoja de cocina"
+              className="h-10 w-10 rounded-xl bg-white/10 text-[#F3E5D0] flex items-center justify-center active:scale-95 transition"
+            >
+              <Flame className="h-4 w-4" />
+            </Link>
+            <Link
               href="/cuaderno"
               aria-label="Cuaderno"
               className="h-10 w-10 rounded-xl bg-white/10 text-[#F3E5D0] flex items-center justify-center active:scale-95 transition"
             >
               <BookOpen className="h-4 w-4" />
             </Link>
-            <Link
-              href="/proveedores"
-              aria-label="Proveedores"
-              className="h-10 w-10 rounded-xl bg-white/10 text-[#F3E5D0] flex items-center justify-center active:scale-95 transition"
-            >
-              <Store className="h-4 w-4" />
-            </Link>
             <button
               type="button"
               onClick={() => setQuickOpen(true)}
-              className="h-10 px-3.5 rounded-xl bg-[#D4A373] text-[#1E3A2F] font-semibold text-xs flex items-center gap-1.5 active:scale-95 transition shadow-xs"
+              className="h-10 px-3 rounded-xl bg-[#D4A373] text-[#1E3A2F] font-semibold text-xs flex items-center gap-1 active:scale-95 transition shadow-xs"
             >
               <Plus className="h-4 w-4 stroke-[2.5]" />
               Anotar

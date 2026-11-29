@@ -8,6 +8,7 @@ import type {
   Recipe,
   Season,
   Supplier,
+  Transaction,
 } from "@/types/gastrelia";
 
 export const SEED_SEASONS: Season[] = [
@@ -630,5 +631,65 @@ export const SEED_ORDERS: Order[] = [
     payments: [],
     createdAt: "2026-11-28T16:00:00Z",
     updatedAt: "2026-11-28T16:00:00Z",
+  },
+];
+
+export const SEED_TRANSACTIONS: Transaction[] = [
+  {
+    id: "tx-1",
+    seasonId: "season-2026",
+    type: "expense",
+    category: "empaques",
+    amount: 475,
+    paymentMethod: "efectivo",
+    occurredAt: "2026-11-24",
+    supplierId: "sup-empaques",
+    description: "Paquete de 25 charolas de aluminio grandes con tapa",
+    createdAt: "2026-11-24T12:00:00Z",
+  },
+  {
+    id: "tx-2",
+    seasonId: "season-2026",
+    type: "expense",
+    category: "insumos",
+    amount: 448,
+    paymentMethod: "tarjeta",
+    occurredAt: "2026-11-25",
+    supplierId: "sup-cremeria",
+    description: "2 barras de mantequilla sin sal (2 kg)",
+    createdAt: "2026-11-25T15:00:00Z",
+  },
+  {
+    id: "tx-3",
+    seasonId: "season-2026",
+    type: "expense",
+    category: "gas_servicios",
+    amount: 380,
+    paymentMethod: "efectivo",
+    occurredAt: "2026-11-27",
+    description: "Recarga parcial de gas para pruebas y horneado",
+    createdAt: "2026-11-27T11:00:00Z",
+  },
+  {
+    id: "tx-2025-inc",
+    seasonId: "season-2025",
+    type: "income",
+    category: "venta_extra",
+    amount: 48600,
+    paymentMethod: "transferencia",
+    occurredAt: "2025-12-26",
+    description: "Resumen total de ventas Navidad 2025 (28 cenas del cuaderno)",
+    createdAt: "2025-12-26T18:00:00Z",
+  },
+  {
+    id: "tx-2025-exp",
+    seasonId: "season-2025",
+    type: "expense",
+    category: "insumos",
+    amount: 24900,
+    paymentMethod: "efectivo",
+    occurredAt: "2025-12-23",
+    description: "Total gastos de insumos, empaques y gas Navidad 2025",
+    createdAt: "2025-12-23T18:00:00Z",
   },
 ];
