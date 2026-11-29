@@ -1,0 +1,19 @@
+{
+  "name": "Gastrelia — Gestión de Cenas Navideñas",
+  "short_name": "Gastrelia",
+  "description": "Sistema integral para organizar proveedores, historial de precios, recetario, pedidos y contabilidad de cenas navideñas.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FAF6F0",
+  "theme_color": "#1E3A2F",
+  "orientation": "any",
+  "lang": "es-MX",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
