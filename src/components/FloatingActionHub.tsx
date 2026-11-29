@@ -240,10 +240,10 @@ export function FloatingActionHub() {
       />
 
       {/* Persistent Floating Action Button + Speed Dial Stack */}
-      <div className="fixed bottom-20 right-5 lg:bottom-7 lg:right-7 z-50 flex flex-col items-end">
+      <div className="fixed bottom-20 right-5 lg:bottom-7 lg:right-auto lg:left-[calc(50%+8rem)] lg:-translate-x-1/2 z-50 flex flex-col items-end lg:items-center pointer-events-none">
         {/* Speed Dial Items */}
         <div
-          className={`mb-3.5 flex flex-col items-end gap-2 transition-all duration-300 ${
+          className={`mb-4 flex flex-col items-end lg:items-center gap-2.5 transition-all duration-300 ${
             menuOpen ? "pointer-events-auto" : "pointer-events-none"
           }`}
         >
@@ -259,7 +259,7 @@ export function FloatingActionHub() {
                 type="button"
                 onClick={() => openAction(action.id)}
                 style={{ transitionDelay: `${delayMs}ms` }}
-                className={`group flex items-center gap-2.5 pl-3.5 pr-2.5 h-10 rounded-full border shadow-lg transition-all duration-250 ease-out active:scale-95 ${
+                className={`group flex items-center gap-2.5 pl-4 pr-3 h-11 rounded-full border shadow-lg transition-all duration-250 ease-out active:scale-95 ${
                   isPriority
                     ? "bg-slate-900 text-white border-slate-800 shadow-slate-900/25 hover:bg-slate-800"
                     : "bg-white text-slate-800 border-slate-200/90 shadow-slate-900/10 hover:bg-slate-50"
@@ -289,16 +289,16 @@ export function FloatingActionHub() {
           })}
         </div>
 
-        {/* Main Floating Button with Subtle Radial Blur Glow Underneath */}
-        <div className="relative">
+        {/* Main Floating Button with Large Radial Blur Aura Underneath */}
+        <div className="relative pointer-events-auto">
           <div
             aria-hidden="true"
-            className={`pointer-events-none absolute -inset-3 rounded-full blur-lg transition-opacity duration-300 ${
-              menuOpen ? "opacity-90" : "opacity-75"
+            className={`pointer-events-none absolute -inset-7 lg:-inset-10 rounded-full blur-2xl transition-all duration-300 ${
+              menuOpen ? "opacity-100 scale-110" : "opacity-85 scale-100"
             }`}
             style={{
               background:
-                "radial-gradient(circle, rgba(79,70,229,0.34) 0%, rgba(15,23,42,0.18) 48%, rgba(15,23,42,0) 74%)",
+                "radial-gradient(circle, rgba(79,70,229,0.45) 0%, rgba(15,23,42,0.24) 45%, rgba(15,23,42,0) 72%)",
             }}
           />
           <button
@@ -306,14 +306,14 @@ export function FloatingActionHub() {
             onClick={() => setMenuOpen((v) => !v)}
             aria-label={menuOpen ? "Cerrar menú rápido" : "Añadir cualquier cosa"}
             aria-expanded={menuOpen}
-            className={`relative h-14 w-14 rounded-full text-white shadow-xl ring-1 ring-white/15 flex items-center justify-center transition-all duration-300 ease-out hover:scale-105 active:scale-95 ${
+            className={`relative h-16 w-16 lg:h-[72px] lg:w-[72px] rounded-full text-white shadow-2xl ring-1 ring-white/20 flex items-center justify-center transition-all duration-300 ease-out hover:scale-105 active:scale-95 ${
               menuOpen
-                ? "bg-indigo-600 shadow-indigo-600/30"
-                : "bg-slate-900 shadow-slate-900/30 hover:bg-slate-800"
+                ? "bg-indigo-600 shadow-indigo-600/35"
+                : "bg-slate-900 shadow-slate-900/35 hover:bg-slate-800"
             }`}
           >
             <Plus
-              className={`h-6 w-6 stroke-[2.25] transition-transform duration-300 ease-out ${
+              className={`h-7 w-7 lg:h-8 lg:w-8 stroke-[2.25] transition-transform duration-300 ease-out ${
                 menuOpen ? "rotate-45" : "rotate-0"
               }`}
             />
