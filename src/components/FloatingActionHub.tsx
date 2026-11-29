@@ -14,8 +14,11 @@ import {
   PackageCheck,
   BookOpen,
   X,
+  SlidersHorizontal,
+  Check,
 } from "lucide-react";
 import { useGastrelia } from "@/lib/store";
+import { useFloatingFilter } from "@/lib/floating-filter";
 import {
   BASE_UNITS,
   SUPPLIER_CATEGORIES,
@@ -111,7 +114,12 @@ export function FloatingActionHub() {
     addNote,
   } = useGastrelia();
 
-  const [menuOpen, setMenuOpen] = useState(false);
+  const { filterConfig } = useFloatingFilter();
+
+  const [openMenu, setOpenMenu] = useState<"none" | "add" | "filter">("none");
+  const menuOpen = openMenu === "add";
+  const filterOpen = openMenu === "filter";
+  const anyOverlayOpen = openMenu !== "none";
   const [activeModal, setActiveModal] = useState<FabActionId | null>(null);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
 
@@ -152,13 +160,18 @@ export function FloatingActionHub() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        setMenuOpen(false);
+        setOpenMenu("none");
         setActiveModal(null);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+
+  // Close menus on route change
+  useEffect(() => {
+    setOpenMenu("none");
+  }, [pathname]);
 
   const { orderedActions, prioritySet } = useMemo(() => {
     const priorities = getPrioritiesForPath(pathname);
@@ -181,7 +194,7 @@ export function FloatingActionHub() {
   }, [orders]);
 
   const openAction = (id: FabActionId) => {
-    setMenuOpen(false);
+    setOpenMenu("none");
     setSavedMsg(null);
     if (id === "price" || id === "stock") {
       const first = ingredients[0];
@@ -230,22 +243,22 @@ export function FloatingActionHub() {
     <>
       {/* Full-Screen Frosted Blur Backdrop (smooth enter & exit) */}
       <div
-        onClick={() => setMenuOpen(false)}
-        aria-hidden={!menuOpen}
+        onClick={() => setOpenMenu("none")}
+        aria-hidden={!anyOverlayOpen}
         className={`fixed inset-0 z-40 transition-all duration-300 ease-out ${
-          menuOpen
+          anyOverlayOpen
             ? "opacity-100 backdrop-blur-md bg-slate-950/30 pointer-events-auto"
             : "opacity-0 backdrop-blur-none bg-slate-950/0 pointer-events-none"
         }`}
       />
 
-      {/* Persistent Floating Action Button + Speed Dial Stack */}
+      {/* Persistent Floating Dock (+ Button & Contextual White Filter Button) */}
       <div className="fixed bottom-20 right-5 lg:bottom-7 lg:right-auto lg:left-[calc(50%+8rem)] lg:-translate-x-1/2 z-50 flex flex-col items-end lg:items-center pointer-events-none">
-        {/* Speed Dial Items */}
+        {/* Speed Dial Items (Add Mode) */}
         <div
           className={`mb-4 flex flex-col items-end lg:items-center gap-2.5 transition-all duration-300 ${
             menuOpen ? "pointer-events-auto" : "pointer-events-none"
-          }`}
+          } ${filterOpen ? "hidden" : ""}`}
         >
           {orderedActions.map((action, idx) => {
             const Icon = action.icon;
@@ -289,35 +302,126 @@ export function FloatingActionHub() {
           })}
         </div>
 
-        {/* Main Floating Button with Large Radial Blur Aura Underneath */}
-        <div className="relative pointer-events-auto">
+        {/* Speed Dial Items (Filter Mode — same smooth animation!) */}
+        {filterConfig && (
           <div
-            aria-hidden="true"
-            className={`pointer-events-none absolute -inset-7 lg:-inset-10 rounded-full blur-2xl transition-all duration-300 ${
-              menuOpen ? "opacity-100 scale-110" : "opacity-85 scale-100"
-            }`}
-            style={{
-              background:
-                "radial-gradient(circle, rgba(79,70,229,0.45) 0%, rgba(15,23,42,0.24) 45%, rgba(15,23,42,0) 72%)",
-            }}
-          />
-          <button
-            type="button"
-            onClick={() => setMenuOpen((v) => !v)}
-            aria-label={menuOpen ? "Cerrar menú rápido" : "Añadir cualquier cosa"}
-            aria-expanded={menuOpen}
-            className={`relative h-16 w-16 lg:h-[72px] lg:w-[72px] rounded-full text-white shadow-2xl ring-1 ring-white/20 flex items-center justify-center transition-all duration-300 ease-out hover:scale-105 active:scale-95 ${
-              menuOpen
-                ? "bg-indigo-600 shadow-indigo-600/35"
-                : "bg-slate-900 shadow-slate-900/35 hover:bg-slate-800"
-            }`}
+            className={`mb-4 flex flex-col items-end lg:items-center gap-2.5 transition-all duration-300 ${
+              filterOpen ? "pointer-events-auto" : "pointer-events-none"
+            } ${menuOpen ? "hidden" : ""}`}
           >
-            <Plus
-              className={`h-7 w-7 lg:h-8 lg:w-8 stroke-[2.25] transition-transform duration-300 ease-out ${
-                menuOpen ? "rotate-45" : "rotate-0"
+            {filterConfig.options.map((opt, idx) => {
+              const isSelected = filterConfig.value === opt.value;
+              const reverseIdx = filterConfig.options.length - 1 - idx;
+              const delayMs = filterOpen ? reverseIdx * 24 : idx * 14;
+
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => {
+                    filterConfig.onChange(opt.value);
+                    setOpenMenu("none");
+                  }}
+                  style={{ transitionDelay: `${delayMs}ms` }}
+                  className={`flex items-center gap-2.5 pl-4 pr-3 h-11 rounded-full border shadow-lg transition-all duration-250 ease-out active:scale-95 ${
+                    isSelected
+                      ? "bg-slate-900 text-white border-slate-800 shadow-slate-900/25"
+                      : "bg-white text-slate-800 border-slate-200/90 shadow-slate-900/10 hover:bg-slate-50"
+                  } ${
+                    filterOpen
+                      ? "opacity-100 translate-y-0 scale-100"
+                      : "opacity-0 translate-y-4 scale-95"
+                  }`}
+                >
+                  <span className="text-xs font-medium whitespace-nowrap">
+                    {opt.label}
+                  </span>
+                  <span
+                    className={`h-6 w-6 rounded-full flex items-center justify-center shrink-0 ${
+                      isSelected
+                        ? "bg-indigo-500 text-white"
+                        : "bg-slate-100 text-transparent"
+                    }`}
+                  >
+                    <Check className="h-3.5 w-3.5" />
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Buttons Row: Big (+) + White Filter Button on its right */}
+        <div className="flex items-center gap-3.5 pointer-events-auto">
+          {/* Main Floating Button with Large Radial Blur Aura Underneath */}
+          <div className="relative">
+            <div
+              aria-hidden="true"
+              className={`pointer-events-none absolute -inset-7 lg:-inset-10 rounded-full blur-2xl transition-all duration-300 ${
+                menuOpen ? "opacity-100 scale-110" : "opacity-85 scale-100"
               }`}
+              style={{
+                background:
+                  "radial-gradient(circle, rgba(79,70,229,0.45) 0%, rgba(15,23,42,0.24) 45%, rgba(15,23,42,0) 72%)",
+              }}
             />
-          </button>
+            <button
+              type="button"
+              onClick={() =>
+                setOpenMenu((prev) => (prev === "add" ? "none" : "add"))
+              }
+              aria-label={menuOpen ? "Cerrar menú rápido" : "Añadir cualquier cosa"}
+              aria-expanded={menuOpen}
+              className={`relative h-16 w-16 lg:h-[72px] lg:w-[72px] rounded-full text-white shadow-2xl ring-1 ring-white/20 flex items-center justify-center transition-all duration-300 ease-out hover:scale-105 active:scale-95 ${
+                menuOpen
+                  ? "bg-indigo-600 shadow-indigo-600/35"
+                  : "bg-slate-900 shadow-slate-900/35 hover:bg-slate-800"
+              }`}
+            >
+              <Plus
+                className={`h-7 w-7 lg:h-8 lg:w-8 stroke-[2.25] transition-transform duration-300 ease-out ${
+                  menuOpen ? "rotate-45" : "rotate-0"
+                }`}
+              />
+            </button>
+          </div>
+
+          {/* White Contextual Filter Button (to the right of +) */}
+          {filterConfig && (
+            <div className="relative">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -inset-5 lg:-inset-7 rounded-full blur-xl opacity-75"
+                style={{
+                  background:
+                    "radial-gradient(circle, rgba(148,163,184,0.35) 0%, rgba(15,23,42,0.12) 48%, rgba(15,23,42,0) 72%)",
+                }}
+              />
+              <button
+                type="button"
+                onClick={() =>
+                  setOpenMenu((prev) => (prev === "filter" ? "none" : "filter"))
+                }
+                aria-label={filterConfig.title}
+                aria-expanded={filterOpen}
+                className={`relative h-14 w-14 lg:h-16 lg:w-16 rounded-full border shadow-xl flex items-center justify-center transition-all duration-300 ease-out hover:scale-105 active:scale-95 ${
+                  filterOpen
+                    ? "bg-indigo-600 text-white border-indigo-500 shadow-indigo-600/30"
+                    : "bg-white text-slate-800 border-slate-200/90 shadow-slate-900/15 hover:bg-slate-50"
+                }`}
+              >
+                {filterOpen ? (
+                  <X className="h-6 w-6 stroke-[2.25]" />
+                ) : (
+                  <SlidersHorizontal className="h-5 w-5 lg:h-6 lg:w-6 stroke-[2]" />
+                )}
+                {/* Active filter indicator dot */}
+                {!filterOpen && filterConfig.value !== "all" && (
+                  <span className="absolute top-2.5 right-2.5 h-2.5 w-2.5 rounded-full bg-indigo-600 ring-2 ring-white" />
+                )}
+              </button>
+            </div>
+          )}
         </div>
       </div>
 

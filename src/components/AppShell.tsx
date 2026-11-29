@@ -18,6 +18,7 @@ import {
   HardDrive,
 } from "lucide-react";
 import { useGastrelia } from "@/lib/store";
+import { FloatingFilterProvider } from "@/lib/floating-filter";
 import { FloatingActionHub } from "@/components/FloatingActionHub";
 
 interface NavItem {
@@ -69,6 +70,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     useGastrelia();
 
   return (
+    <FloatingFilterProvider>
     <div className="min-h-dvh flex flex-col lg:flex-row bg-slate-50 text-slate-900">
       {/* ================= iPad Landscape / Desktop Sidebar ================= */}
       <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 bg-white border-r border-slate-200 z-30">
@@ -206,8 +208,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
-      {/* ================= Main Workspace ================= */}
-      <main className="flex-1 lg:pl-64 pb-20 lg:pb-8">
+      {/* ================= Main Workspace (with dedicated bottom dock clearance) ================= */}
+      <main className="flex-1 lg:pl-64 pb-44 lg:pb-36">
         <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 py-5 lg:py-6">
           {children}
         </div>
@@ -253,5 +255,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <FloatingActionHub />
     </div>
+    </FloatingFilterProvider>
   );
 }
