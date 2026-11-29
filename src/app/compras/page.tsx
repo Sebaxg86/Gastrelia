@@ -1,16 +1,12 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import Link from "next/link";
 import {
-  ShoppingCart,
-  Store,
   CheckCircle2,
   Circle,
   MessageCircle,
   TrendingUp,
   X,
-  ArrowLeft,
 } from "lucide-react";
 import { useGastrelia, type ShoppingListItem } from "@/lib/store";
 import { buildWhatsAppUrl, formatMXN } from "@/types/gastrelia";
@@ -21,8 +17,6 @@ export default function ComprasPage() {
 
   const [includeQuoted, setIncludeQuoted] = useState(false);
   const [checkedIds, setCheckedIds] = useState<Record<string, boolean>>({});
-
-  // Inline quick market price capture
   const [pricingItem, setPricingItem] = useState<ShoppingListItem | null>(null);
   const [paidTotal, setPaidTotal] = useState("");
   const [paidQty, setPaidQty] = useState("");
@@ -36,12 +30,17 @@ export default function ComprasPage() {
   const groupedBySupplier = useMemo(() => {
     const map = new Map<
       string,
-      { supplierName: string; phone?: string; location?: string; items: ShoppingListItem[] }
+      {
+        supplierName: string;
+        phone?: string;
+        location?: string;
+        items: ShoppingListItem[];
+      }
     >();
     for (const item of items) {
       const key = item.supplier?.id ?? "unassigned";
       const existing = map.get(key) ?? {
-        supplierName: item.supplier?.name ?? "Sin proveedor preferido asignado",
+        supplierName: item.supplier?.name ?? "Sin proveedor asignado",
         phone: item.supplier?.whatsapp || item.supplier?.phone,
         location: item.supplier?.location,
         items: [],
@@ -69,7 +68,7 @@ export default function ComprasPage() {
     setPaidTotal(
       item.estimatedCost > 0 ? String(Math.round(item.estimatedCost)) : ""
     );
-    setPriceNote("Compra registrada desde Modo Mercado");
+    setPriceNote("Compra en mercado");
   };
 
   const handleSaveMarketPrice = (e: React.FormEvent) => {
@@ -95,91 +94,58 @@ export default function ComprasPage() {
   };
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <Link
-            href="/pedidos"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1E3A2F] hover:underline mb-1"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Volver a Pedidos
-          </Link>
-          <h1 className="font-display text-2xl sm:text-3xl font-semibold text-[#231F1D]">
-            Lista de Compras (Modo Mercado)
-          </h1>
-          <p className="text-sm text-[#6E655D] mt-1">
-            Calculada automáticamente explotando tus pedidos de{" "}
-            <strong>{activeSeason?.name ?? "la temporada"}</strong> en insumos
-            exactos agrupados por proveedor.
-          </p>
-        </div>
-
-        <label className="inline-flex items-center gap-2.5 min-h-[44px] px-4 rounded-xl bg-white border border-[#E7DDD0] cursor-pointer shrink-0">
+    <div className="space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900">
+          Lista de Compras
+        </h1>
+        <label className="inline-flex items-center gap-2 h-9 px-3 rounded-lg bg-white border border-slate-200 cursor-pointer text-xs font-medium text-slate-700">
           <input
             type="checkbox"
             checked={includeQuoted}
             onChange={(e) => setIncludeQuoted(e.target.checked)}
-            className="h-4 w-4 accent-[#1E3A2F]"
+            className="h-3.5 w-3.5 accent-indigo-600"
           />
-          <span className="text-xs font-semibold text-[#231F1D]">
-            Incluir pedidos &ldquo;Cotizados&rdquo;
-          </span>
+          Incluir cotizados
         </label>
       </div>
 
-      {/* Budget & Progress Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-        <div className="rounded-2xl bg-[#1E3A2F] text-white p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-[#C8D5CE]">
-            Presupuesto estimado
+      {/* Compact KPI Bar */}
+      <div className="grid grid-cols-3 gap-3">
+        <div className="bg-white border border-slate-200 rounded-xl px-4 py-3">
+          <p className="text-[11px] font-medium text-slate-500">
+            Presupuesto est.
           </p>
-          <p className="text-2xl font-bold mt-1 tabular-nums">
+          <p className="text-lg font-semibold text-slate-900 tabular-nums">
             {formatMXN(totalEstimatedBudget)}
           </p>
         </div>
-        <div className="rounded-2xl bg-white border border-[#E7DDD0] p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-[#6E655D]">
-            Avance de compras
-          </p>
-          <p className="text-2xl font-bold text-[#231F1D] mt-1 tabular-nums">
-            {boughtCount} / {items.length} insumos
+        <div className="bg-white border border-slate-200 rounded-xl px-4 py-3">
+          <p className="text-[11px] font-medium text-slate-500">Comprados</p>
+          <p className="text-lg font-semibold text-emerald-600 tabular-nums">
+            {boughtCount} / {items.length}
           </p>
         </div>
-        <div className="rounded-2xl bg-white border border-[#E7DDD0] p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-[#6E655D]">
-            Paradas / Proveedores
-          </p>
-          <p className="text-2xl font-bold text-[#B85D3B] mt-1 tabular-nums">
+        <div className="bg-white border border-slate-200 rounded-xl px-4 py-3">
+          <p className="text-[11px] font-medium text-slate-500">Proveedores</p>
+          <p className="text-lg font-semibold text-slate-900 tabular-nums">
             {groupedBySupplier.length}
           </p>
         </div>
       </div>
 
-      {/* Grouped Shopping Cards */}
       {groupedBySupplier.length === 0 ? (
-        <div className="rounded-3xl bg-white border border-[#E7DDD0] p-10 text-center space-y-3">
-          <ShoppingCart className="h-8 w-8 text-[#B85D3B] mx-auto opacity-70" />
-          <p className="text-sm text-[#6E655D]">
-            Aún no hay pedidos confirmados en esta temporada para generar la
-            lista de compras.
-          </p>
-          <Link
-            href="/pedidos"
-            className="inline-flex min-h-[42px] px-4 rounded-xl bg-[#1E3A2F] text-white text-xs font-semibold items-center"
-          >
-            Ir a Pedidos
-          </Link>
+        <div className="bg-white border border-slate-200 rounded-xl p-10 text-center text-xs text-slate-400">
+          Sin insumos pendientes. Confirma pedidos para generar la lista.
         </div>
       ) : (
-        <div className="space-y-5">
+        <div className="space-y-4">
           {groupedBySupplier.map(([key, group]) => {
             const groupTotal = group.items.reduce(
               (s, i) => s + i.estimatedCost,
               0
             );
-            const waList = `Hola ${group.supplierName}, te paso mi pedido de insumos:\n${group.items
+            const waList = `Hola ${group.supplierName}, pedido de insumos:\n${group.items
               .map(
                 (i) =>
                   `• ${i.totalQuantity} ${i.unit} de ${i.ingredient.name}`
@@ -189,129 +155,126 @@ export default function ComprasPage() {
             return (
               <section
                 key={key}
-                className="rounded-3xl bg-white border border-[#E7DDD0] overflow-hidden shadow-xs"
+                className="bg-white border border-slate-200 rounded-xl overflow-hidden"
               >
-                <div className="px-5 py-4 bg-[#FAF6F0]/80 border-b border-[#E7DDD0] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2">
                   <div>
-                    <h2 className="font-display text-lg font-semibold text-[#231F1D] flex items-center gap-2">
-                      <Store className="h-4 w-4 text-[#B85D3B]" />
+                    <h2 className="text-sm font-semibold text-slate-900">
                       {group.supplierName}
                     </h2>
                     {group.location && (
-                      <p className="text-xs text-[#6E655D] mt-0.5">
+                      <p className="text-[11px] text-slate-500">
                         {group.location}
                       </p>
                     )}
                   </div>
                   <div className="flex items-center gap-2.5">
-                    <span className="text-sm font-bold text-[#1E3A2F] tabular-nums">
-                      Est. {formatMXN(groupTotal)}
+                    <span className="text-xs font-semibold text-slate-700 tabular-nums">
+                      {formatMXN(groupTotal)}
                     </span>
                     {group.phone && (
                       <a
                         href={buildWhatsAppUrl(group.phone, waList)}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="min-h-[38px] px-3 rounded-xl bg-[#1E3A2F] text-white text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[#2C5243]"
+                        className="h-7 px-2.5 rounded-md bg-emerald-600 text-white text-[11px] font-medium inline-flex items-center gap-1 hover:bg-emerald-700"
                       >
-                        <MessageCircle className="h-3.5 w-3.5" />
-                        Pedir por WhatsApp
+                        <MessageCircle className="h-3 w-3" />
+                        Pedir
                       </a>
                     )}
                   </div>
                 </div>
 
-                <div className="divide-y divide-[#E7DDD0]/70">
-                  {group.items.map((item) => {
-                    const checked = Boolean(checkedIds[item.ingredient.id]);
-                    return (
-                      <div
-                        key={item.ingredient.id}
-                        className={`px-5 py-3.5 flex items-center justify-between gap-3 transition ${
-                          checked ? "bg-emerald-50/40" : ""
-                        }`}
-                      >
-                        <button
-                          type="button"
-                          onClick={() => toggleChecked(item.ingredient.id)}
-                          className="flex items-center gap-3 text-left flex-1 min-w-0"
+                <table className="w-full text-left text-xs">
+                  <tbody className="divide-y divide-slate-100">
+                    {group.items.map((item) => {
+                      const checked = Boolean(checkedIds[item.ingredient.id]);
+                      return (
+                        <tr
+                          key={item.ingredient.id}
+                          className={
+                            checked ? "bg-emerald-50/40" : "hover:bg-slate-50"
+                          }
                         >
-                          {checked ? (
-                            <CheckCircle2 className="h-6 w-6 text-emerald-600 shrink-0" />
-                          ) : (
-                            <Circle className="h-6 w-6 text-[#C4B8AB] shrink-0" />
-                          )}
-                          <div className="min-w-0">
-                            <p
-                              className={`font-semibold text-sm truncate ${
-                                checked
-                                  ? "line-through text-[#8A8077]"
-                                  : "text-[#231F1D]"
-                              }`}
+                          <td className="py-2.5 px-4">
+                            <button
+                              type="button"
+                              onClick={() => toggleChecked(item.ingredient.id)}
+                              className="flex items-center gap-2.5 text-left"
                             >
-                              {item.ingredient.name}
-                            </p>
-                            <p className="text-xs text-[#6E655D]">
-                              Comprar{" "}
-                              <strong className="text-[#1E3A2F]">
-                                {item.totalQuantity} {item.unit}
-                              </strong>{" "}
-                              · Est. {formatMXN(item.estimatedCost)}
-                            </p>
-                          </div>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => openPriceCapture(item)}
-                          className="min-h-[38px] px-3 rounded-xl bg-[#FAF6F0] border border-[#E7DDD0] text-xs font-semibold text-[#1E3A2F] inline-flex items-center gap-1.5 hover:border-[#C6924A] shrink-0"
-                        >
-                          <TrendingUp className="h-3.5 w-3.5 text-[#B85D3B]" />
-                          Precio real
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
+                              {checked ? (
+                                <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                              ) : (
+                                <Circle className="h-4 w-4 text-slate-300 shrink-0" />
+                              )}
+                              <span
+                                className={`font-medium ${
+                                  checked
+                                    ? "line-through text-slate-400"
+                                    : "text-slate-900"
+                                }`}
+                              >
+                                {item.ingredient.name}
+                              </span>
+                            </button>
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-semibold text-slate-900 tabular-nums whitespace-nowrap">
+                            {item.totalQuantity} {item.unit}
+                          </td>
+                          <td className="py-2.5 px-3 text-right text-slate-500 tabular-nums whitespace-nowrap">
+                            {formatMXN(item.estimatedCost)}
+                          </td>
+                          <td className="py-2.5 px-4 text-right">
+                            <button
+                              type="button"
+                              onClick={() => openPriceCapture(item)}
+                              className="h-7 px-2.5 rounded-md border border-slate-200 bg-white text-[11px] font-medium text-slate-700 inline-flex items-center gap-1 hover:bg-slate-50"
+                            >
+                              <TrendingUp className="h-3 w-3 text-indigo-600" />
+                              Precio
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
               </section>
             );
           })}
         </div>
       )}
 
-      {/* Quick Market Price Capture Modal */}
       {pricingItem && (
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/45 backdrop-blur-xs p-0 sm:p-4"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-xs p-0 sm:p-4"
           onClick={() => setPricingItem(null)}
         >
           <div
-            className="w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl bg-[#FAF6F0] border border-[#E7DDD0] shadow-2xl overflow-hidden"
+            className="w-full sm:max-w-sm rounded-t-2xl sm:rounded-xl bg-white border border-slate-200 shadow-2xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between px-5 py-4 bg-white border-b border-[#E7DDD0]">
-              <h2 className="font-display text-lg font-semibold">
-                Anotar precio pagado
+            <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-200">
+              <h2 className="text-sm font-semibold text-slate-900">
+                {pricingItem.ingredient.name}
               </h2>
               <button
                 type="button"
                 onClick={() => setPricingItem(null)}
-                className="h-10 w-10 rounded-full flex items-center justify-center text-[#6E655D]"
+                className="h-8 w-8 rounded-lg flex items-center justify-center text-slate-400"
               >
-                <X className="h-5 w-5" />
+                <X className="h-4 w-4" />
               </button>
             </div>
             <form
               onSubmit={handleSaveMarketPrice}
-              className="p-5 space-y-4 pb-safe"
+              className="p-5 space-y-3.5 pb-safe"
             >
-              <p className="text-sm font-semibold text-[#1E3A2F]">
-                {pricingItem.ingredient.name}
-              </p>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-[#6E655D] mb-1">
-                    Total pagado (MXN)
+                  <label className="block text-[11px] font-semibold uppercase text-slate-500 mb-1">
+                    Pagado (MXN)
                   </label>
                   <input
                     type="number"
@@ -320,12 +283,12 @@ export default function ComprasPage() {
                     required
                     value={paidTotal}
                     onChange={(e) => setPaidTotal(e.target.value)}
-                    className="w-full min-h-[44px] rounded-xl bg-white border border-[#E7DDD0] px-3 text-sm"
+                    className="w-full h-10 rounded-lg border border-slate-200 px-3 text-sm"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-[#6E655D] mb-1">
-                    Cantidad ({pricingItem.unit})
+                  <label className="block text-[11px] font-semibold uppercase text-slate-500 mb-1">
+                    Cant. ({pricingItem.unit})
                   </label>
                   <input
                     type="number"
@@ -334,26 +297,15 @@ export default function ComprasPage() {
                     required
                     value={paidQty}
                     onChange={(e) => setPaidQty(e.target.value)}
-                    className="w-full min-h-[44px] rounded-xl bg-white border border-[#E7DDD0] px-3 text-sm"
+                    className="w-full h-10 rounded-lg border border-slate-200 px-3 text-sm"
                   />
                 </div>
               </div>
-              <div>
-                <label className="block text-xs font-semibold text-[#6E655D] mb-1">
-                  Nota
-                </label>
-                <input
-                  type="text"
-                  value={priceNote}
-                  onChange={(e) => setPriceNote(e.target.value)}
-                  className="w-full min-h-[44px] rounded-xl bg-white border border-[#E7DDD0] px-3 text-sm"
-                />
-              </div>
               <button
                 type="submit"
-                className="w-full min-h-[48px] rounded-xl bg-[#1E3A2F] text-white font-semibold text-sm hover:bg-[#2C5243] transition"
+                className="w-full h-10 rounded-lg bg-slate-900 text-white font-medium text-sm hover:bg-slate-800"
               >
-                Guardar precio y marcar comprado ✓
+                Guardar y marcar comprado
               </button>
             </form>
           </div>

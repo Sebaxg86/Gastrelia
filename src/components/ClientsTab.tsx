@@ -6,8 +6,6 @@ import {
   Plus,
   MessageCircle,
   Phone,
-  MapPin,
-  AlertCircle,
   Edit3,
   Trash2,
   X,
@@ -60,11 +58,8 @@ export function ClientsTab() {
       dietaryNotes: dietaryNotes.trim(),
       notes: notes.trim(),
     };
-    if (editing) {
-      updateClient(editing.id, payload);
-    } else {
-      addClient(payload);
-    }
+    if (editing) updateClient(editing.id, payload);
+    else addClient(payload);
     setModalOpen(false);
   };
 
@@ -75,230 +70,204 @@ export function ClientsTab() {
       (c) =>
         c.name.toLowerCase().includes(q) ||
         c.phone.toLowerCase().includes(q) ||
-        c.dietaryNotes.toLowerCase().includes(q) ||
-        c.notes.toLowerCase().includes(q)
+        c.dietaryNotes.toLowerCase().includes(q)
     );
   }, [clients, search]);
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col sm:flex-row gap-3">
-        <div className="relative flex-1">
-          <Search className="h-4 w-4 text-[#8A8077] absolute left-3.5 top-1/2 -translate-y-1/2" />
+    <div className="space-y-4">
+      <div className="flex flex-col sm:flex-row justify-between gap-2">
+        <div className="relative flex-1 max-w-sm">
+          <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar cliente, teléfono, alergias..."
-            className="w-full min-h-[44px] pl-10 pr-4 rounded-xl bg-white border border-[#E7DDD0] text-sm"
+            placeholder="Buscar cliente..."
+            className="w-full h-9 pl-8 pr-3 rounded-lg bg-white border border-slate-200 text-xs"
           />
         </div>
         <button
           type="button"
           onClick={openCreate}
-          className="min-h-[44px] px-4 rounded-xl bg-[#1E3A2F] text-white text-sm font-semibold flex items-center justify-center gap-2 hover:bg-[#2C5243] transition shrink-0"
+          className="h-9 px-3.5 rounded-lg bg-slate-900 text-white text-xs font-medium inline-flex items-center justify-center gap-1.5 hover:bg-slate-800 shrink-0"
         >
-          <Plus className="h-4 w-4" />
+          <Plus className="h-3.5 w-3.5" />
           Nuevo cliente
         </button>
       </div>
 
-      {filtered.length === 0 ? (
-        <div className="rounded-3xl bg-white border border-[#E7DDD0] p-10 text-center text-sm text-[#6E655D]">
-          No hay clientes registrados todavía.
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {filtered.map((cli) => {
-            const cliOrders = orders.filter(
-              (o) => o.clientId === cli.id && o.status !== "cancelled"
-            );
-            const totalSpent = cliOrders.reduce(
-              (sum, o) => sum + o.totalAmount,
-              0
-            );
-
-            return (
-              <div
-                key={cli.id}
-                className="rounded-3xl bg-white border border-[#E7DDD0] p-5 flex flex-col justify-between shadow-xs"
-              >
-                <div>
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <h3 className="font-display text-xl font-semibold text-[#231F1D]">
-                        {cli.name}
-                      </h3>
-                      <p className="text-xs text-[#6E655D] mt-0.5">
-                        {cliOrders.length}{" "}
-                        {cliOrders.length === 1 ? "pedido" : "pedidos"} ·
-                        Histórico {formatMXN(totalSpent)}
+      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-slate-50 border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500">
+              <tr>
+                <th className="py-2.5 px-4 font-semibold">Cliente</th>
+                <th className="py-2.5 px-3 font-semibold">Preferencias / Notas</th>
+                <th className="py-2.5 px-3 font-semibold text-right">
+                  Histórico
+                </th>
+                <th className="py-2.5 px-3 font-semibold">Contacto</th>
+                <th className="py-2.5 px-4 font-semibold text-right"></th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {filtered.map((cli) => {
+                const cliOrders = orders.filter(
+                  (o) => o.clientId === cli.id && o.status !== "cancelled"
+                );
+                const totalSpent = cliOrders.reduce(
+                  (sum, o) => sum + o.totalAmount,
+                  0
+                );
+                return (
+                  <tr key={cli.id} className="hover:bg-slate-50/80 transition">
+                    <td className="py-3 px-4">
+                      <p className="font-semibold text-slate-900">{cli.name}</p>
+                      <p className="text-[11px] text-slate-400 truncate max-w-[200px]">
+                        {cli.address || "—"}
                       </p>
-                    </div>
-                    <div className="flex items-center gap-1">
+                    </td>
+                    <td className="py-3 px-3 text-slate-600 max-w-[240px]">
+                      {cli.dietaryNotes ? (
+                        <span className="inline-block px-2 py-0.5 rounded bg-amber-50 text-amber-800 text-[11px]">
+                          {cli.dietaryNotes}
+                        </span>
+                      ) : (
+                        <span className="text-slate-400">—</span>
+                      )}
+                    </td>
+                    <td className="py-3 px-3 text-right tabular-nums whitespace-nowrap">
+                      <p className="font-semibold text-slate-900">
+                        {formatMXN(totalSpent)}
+                      </p>
+                      <p className="text-[11px] text-slate-400">
+                        {cliOrders.length} ped.
+                      </p>
+                    </td>
+                    <td className="py-3 px-3 whitespace-nowrap">
+                      {cli.phone ? (
+                        <div className="flex items-center gap-1.5">
+                          <a
+                            href={buildWhatsAppUrl(cli.whatsapp || cli.phone)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="h-7 px-2.5 rounded-md bg-emerald-50 text-emerald-700 font-medium inline-flex items-center gap-1 hover:bg-emerald-100"
+                          >
+                            <MessageCircle className="h-3 w-3" />
+                            WA
+                          </a>
+                          <a
+                            href={`tel:${cli.phone.replace(/\s+/g, "")}`}
+                            className="h-7 px-2 rounded-md border border-slate-200 text-slate-600 inline-flex items-center"
+                          >
+                            <Phone className="h-3 w-3" />
+                          </a>
+                        </div>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                    <td className="py-3 px-4 text-right whitespace-nowrap">
                       <button
                         type="button"
                         onClick={() => openEdit(cli)}
-                        className="h-9 w-9 rounded-xl hover:bg-[#FAF6F0] text-[#6E655D] flex items-center justify-center"
-                        aria-label="Editar cliente"
+                        className="h-7 w-7 rounded text-slate-400 hover:text-slate-900 inline-flex items-center justify-center mr-1"
                       >
-                        <Edit3 className="h-4 w-4" />
+                        <Edit3 className="h-3.5 w-3.5" />
                       </button>
                       <button
                         type="button"
                         onClick={() => {
-                          if (
-                            window.confirm(
-                              `¿Eliminar al cliente "${cli.name}"?`
-                            )
-                          ) {
+                          if (window.confirm(`¿Eliminar a "${cli.name}"?`)) {
                             deleteClient(cli.id);
                           }
                         }}
-                        className="h-9 w-9 rounded-xl hover:bg-red-50 text-[#8A8077] hover:text-red-600 flex items-center justify-center"
-                        aria-label="Eliminar cliente"
+                        className="h-7 w-7 rounded text-slate-400 hover:text-rose-600 inline-flex items-center justify-center"
                       >
-                        <Trash2 className="h-4 w-4" />
+                        <Trash2 className="h-3.5 w-3.5" />
                       </button>
-                    </div>
-                  </div>
-
-                  <div className="mt-3 space-y-2 text-xs text-[#4A433D]">
-                    {cli.address && (
-                      <p className="flex items-start gap-2">
-                        <MapPin className="h-4 w-4 text-[#B85D3B] shrink-0" />
-                        <span>{cli.address}</span>
-                      </p>
-                    )}
-                    {cli.dietaryNotes && (
-                      <p className="flex items-start gap-2 text-amber-900 bg-amber-50 border border-amber-200/70 p-2.5 rounded-xl">
-                        <AlertCircle className="h-4 w-4 text-amber-600 shrink-0" />
-                        <span>
-                          <strong>Preferencias:</strong> {cli.dietaryNotes}
-                        </span>
-                      </p>
-                    )}
-                    {cli.notes && (
-                      <p className="p-2.5 rounded-xl bg-[#FAF6F0] text-[#6E655D]">
-                        {cli.notes}
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                {cli.phone && (
-                  <div className="mt-4 pt-3 border-t border-[#E7DDD0] flex gap-2">
-                    <a
-                      href={buildWhatsAppUrl(
-                        cli.whatsapp || cli.phone,
-                        `Hola ${cli.name}, te escribo respecto a tu cena navideña.`
-                      )}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex-1 min-h-[42px] rounded-xl bg-[#1E3A2F] text-white text-xs font-semibold flex items-center justify-center gap-1.5 hover:bg-[#2C5243] transition"
-                    >
-                      <MessageCircle className="h-4 w-4" />
-                      WhatsApp
-                    </a>
-                    <a
-                      href={`tel:${cli.phone.replace(/\s+/g, "")}`}
-                      className="min-h-[42px] px-4 rounded-xl bg-[#FAF6F0] border border-[#E7DDD0] text-[#231F1D] text-xs font-semibold flex items-center justify-center gap-1.5"
-                    >
-                      <Phone className="h-4 w-4" />
-                      Llamar
-                    </a>
-                  </div>
-                )}
-              </div>
-            );
-          })}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
-      )}
+      </div>
 
       {modalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/45 backdrop-blur-xs p-0 sm:p-4"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-xs p-0 sm:p-4"
           onClick={() => setModalOpen(false)}
         >
           <div
-            className="w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl bg-[#FAF6F0] border border-[#E7DDD0] shadow-2xl overflow-hidden"
+            className="w-full sm:max-w-md rounded-t-2xl sm:rounded-xl bg-white border border-slate-200 shadow-2xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between px-5 py-4 bg-white border-b border-[#E7DDD0]">
-              <h2 className="font-display text-lg font-semibold">
+            <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-200">
+              <h2 className="text-sm font-semibold text-slate-900">
                 {editing ? "Editar cliente" : "Nuevo cliente"}
               </h2>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="h-10 w-10 rounded-full flex items-center justify-center text-[#6E655D] hover:bg-[#F4EDE3]"
+                className="h-8 w-8 rounded-lg flex items-center justify-center text-slate-400 hover:bg-slate-100"
               >
-                <X className="h-5 w-5" />
+                <X className="h-4 w-4" />
               </button>
             </div>
-            <form onSubmit={handleSubmit} className="p-5 space-y-4 pb-safe">
+            <form onSubmit={handleSubmit} className="p-5 space-y-3.5 pb-safe">
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wide text-[#6E655D] mb-1">
-                  Nombre completo / Familia
+                <label className="block text-[11px] font-semibold uppercase text-slate-500 mb-1">
+                  Nombre
                 </label>
                 <input
                   type="text"
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full min-h-[44px] rounded-xl bg-white border border-[#E7DDD0] px-3.5 text-sm"
+                  className="w-full h-10 rounded-lg border border-slate-200 px-3 text-sm"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wide text-[#6E655D] mb-1">
-                  Teléfono / WhatsApp
+                <label className="block text-[11px] font-semibold uppercase text-slate-500 mb-1">
+                  WhatsApp / Teléfono
                 </label>
                 <input
                   type="tel"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  className="w-full min-h-[44px] rounded-xl bg-white border border-[#E7DDD0] px-3.5 text-sm"
+                  className="w-full h-10 rounded-lg border border-slate-200 px-3 text-sm"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wide text-[#6E655D] mb-1">
-                  Dirección habitual
+                <label className="block text-[11px] font-semibold uppercase text-slate-500 mb-1">
+                  Dirección
                 </label>
                 <input
                   type="text"
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
-                  className="w-full min-h-[44px] rounded-xl bg-white border border-[#E7DDD0] px-3.5 text-sm"
+                  className="w-full h-10 rounded-lg border border-slate-200 px-3 text-sm"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wide text-[#6E655D] mb-1">
-                  Alergias o preferencias de cocina
+                <label className="block text-[11px] font-semibold uppercase text-slate-500 mb-1">
+                  Preferencias / Alergias
                 </label>
                 <input
                   type="text"
-                  placeholder="Ej. Sin pasas, poca sal, salsa aparte..."
                   value={dietaryNotes}
                   onChange={(e) => setDietaryNotes(e.target.value)}
-                  className="w-full min-h-[44px] rounded-xl bg-white border border-[#E7DDD0] px-3.5 text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wide text-[#6E655D] mb-1">
-                  Notas generales
-                </label>
-                <textarea
-                  rows={2}
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  className="w-full rounded-xl bg-white border border-[#E7DDD0] p-3 text-sm"
+                  className="w-full h-10 rounded-lg border border-slate-200 px-3 text-sm"
                 />
               </div>
               <button
                 type="submit"
-                className="w-full min-h-[48px] rounded-xl bg-[#1E3A2F] text-white font-semibold text-sm hover:bg-[#2C5243] transition"
+                className="w-full h-10 rounded-lg bg-slate-900 text-white font-medium text-sm hover:bg-slate-800"
               >
-                {editing ? "Guardar cambios" : "Guardar cliente"}
+                Guardar
               </button>
             </form>
           </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { X, TrendingUp, BookOpen, Store, Sparkles } from "lucide-react";
+import { X, TrendingUp, BookOpen, Store } from "lucide-react";
 import { useGastrelia } from "@/lib/store";
 import {
   BASE_UNITS,
@@ -35,7 +35,6 @@ export function QuickCaptureModal({
 
   const [tab, setTab] = useState<QuickTab>(initialTab);
 
-  // Price form state
   const [ingredientId, setIngredientId] = useState(ingredients[0]?.id ?? "");
   const [supplierId, setSupplierId] = useState(suppliers[0]?.id ?? "");
   const [price, setPrice] = useState("");
@@ -44,12 +43,10 @@ export function QuickCaptureModal({
   const [entryType, setEntryType] = useState<PriceEntryType>("purchase");
   const [priceNotes, setPriceNotes] = useState("");
 
-  // Note form state
   const [noteTitle, setNoteTitle] = useState("");
   const [noteContent, setNoteContent] = useState("");
   const [noteTags, setNoteTags] = useState("");
 
-  // Supplier form state
   const [supName, setSupName] = useState("");
   const [supCategory, setSupCategory] = useState<SupplierCategory>("mercado");
   const [supPhone, setSupPhone] = useState("");
@@ -64,7 +61,7 @@ export function QuickCaptureModal({
     setTimeout(() => {
       setSavedToast(null);
       onClose();
-    }, 650);
+    }, 600);
   };
 
   const handleSavePrice = (e: React.FormEvent) => {
@@ -86,7 +83,7 @@ export function QuickCaptureModal({
     });
     setPrice("");
     setPriceNotes("");
-    showSuccessAndClose("Precio guardado en el historial");
+    showSuccessAndClose("Precio guardado");
   };
 
   const handleSaveNote = (e: React.FormEvent) => {
@@ -105,7 +102,7 @@ export function QuickCaptureModal({
     setNoteTitle("");
     setNoteContent("");
     setNoteTags("");
-    showSuccessAndClose("Nota agregada al cuaderno");
+    showSuccessAndClose("Nota guardada");
   };
 
   const handleSaveSupplier = (e: React.FormEvent) => {
@@ -126,98 +123,74 @@ export function QuickCaptureModal({
     setSupName("");
     setSupPhone("");
     setSupLocation("");
-    showSuccessAndClose("Proveedor registrado");
+    showSuccessAndClose("Proveedor agregado");
   };
+
+  const inputClass =
+    "w-full h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500";
+  const labelClass =
+    "block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1";
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/45 backdrop-blur-xs p-0 sm:p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-xs p-0 sm:p-4"
       onClick={onClose}
     >
       <div
-        className="w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl bg-[#FAF6F0] border border-[#E7DDD0] shadow-2xl overflow-hidden max-h-[90vh] flex flex-col"
+        className="w-full sm:max-w-md rounded-t-2xl sm:rounded-xl bg-white border border-slate-200 shadow-2xl overflow-hidden max-h-[90vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 bg-white border-b border-[#E7DDD0]">
-          <div className="flex items-center gap-2.5">
-            <div className="h-9 w-9 rounded-xl bg-[#1E3A2F] text-[#F3E5D0] flex items-center justify-center">
-              <Sparkles className="h-4 w-4" />
-            </div>
-            <div>
-              <h2 className="font-display text-lg font-semibold text-[#231F1D]">
-                Captura rápida
-              </h2>
-              <p className="text-xs text-[#6E655D]">
-                {activeSeason ? `Temporada: ${activeSeason.name}` : "Sin temporada"}
-              </p>
-            </div>
-          </div>
+        <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-200">
+          <h2 className="text-sm font-semibold text-slate-900">
+            Anotar rápido · {activeSeason?.name}
+          </h2>
           <button
             type="button"
             onClick={onClose}
-            className="h-10 w-10 rounded-full flex items-center justify-center text-[#6E655D] hover:bg-[#F4EDE3] active:scale-95 transition"
-            aria-label="Cerrar"
+            className="h-8 w-8 rounded-lg flex items-center justify-center text-slate-400 hover:bg-slate-100 hover:text-slate-700"
           >
-            <X className="h-5 w-5" />
+            <X className="h-4 w-4" />
           </button>
         </div>
 
-        {/* Mode Switcher */}
-        <div className="grid grid-cols-3 gap-2 p-3 bg-[#F4EDE3]/70 border-b border-[#E7DDD0]">
-          <button
-            type="button"
-            onClick={() => setTab("price")}
-            className={`flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-sm font-medium transition ${
-              tab === "price"
-                ? "bg-[#1E3A2F] text-white shadow-xs"
-                : "text-[#6E655D] hover:bg-white/70"
-            }`}
-          >
-            <TrendingUp className="h-4 w-4" />
-            Precio
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab("note")}
-            className={`flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-sm font-medium transition ${
-              tab === "note"
-                ? "bg-[#1E3A2F] text-white shadow-xs"
-                : "text-[#6E655D] hover:bg-white/70"
-            }`}
-          >
-            <BookOpen className="h-4 w-4" />
-            Nota
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab("supplier")}
-            className={`flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-sm font-medium transition ${
-              tab === "supplier"
-                ? "bg-[#1E3A2F] text-white shadow-xs"
-                : "text-[#6E655D] hover:bg-white/70"
-            }`}
-          >
-            <Store className="h-4 w-4" />
-            Proveedor
-          </button>
+        <div className="grid grid-cols-3 gap-1 p-2 bg-slate-50 border-b border-slate-200">
+          {(
+            [
+              { id: "price", label: "Precio", icon: TrendingUp },
+              { id: "note", label: "Nota", icon: BookOpen },
+              { id: "supplier", label: "Proveedor", icon: Store },
+            ] as const
+          ).map((item) => {
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTab(item.id)}
+                className={`flex items-center justify-center gap-1.5 h-9 rounded-lg text-xs font-medium transition ${
+                  tab === item.id
+                    ? "bg-slate-900 text-white"
+                    : "text-slate-600 hover:bg-white"
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                {item.label}
+              </button>
+            );
+          })}
         </div>
 
-        {/* Form Body */}
         <div className="p-5 overflow-y-auto pb-safe">
           {savedToast ? (
             <div className="py-10 text-center">
-              <div className="mx-auto mb-3 h-12 w-12 rounded-full bg-[#1E3A2F]/10 text-[#1E3A2F] flex items-center justify-center text-xl">
-                ✓
-              </div>
-              <p className="font-semibold text-[#1E3A2F]">{savedToast}</p>
+              <p className="text-sm font-semibold text-emerald-600">
+                ✓ {savedToast}
+              </p>
             </div>
           ) : tab === "price" ? (
-            <form onSubmit={handleSavePrice} className="space-y-4">
+            <form onSubmit={handleSavePrice} className="space-y-3.5">
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wide text-[#6E655D] mb-1.5">
-                  Insumo
-                </label>
+                <label className={labelClass}>Insumo</label>
                 <select
                   value={ingredientId}
                   onChange={(e) => {
@@ -231,7 +204,7 @@ export function QuickCaptureModal({
                       }
                     }
                   }}
-                  className="w-full min-h-[44px] rounded-xl border border-[#E7DDD0] bg-white px-3.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A2F]"
+                  className={inputClass}
                   required
                 >
                   {ingredients.map((ing) => (
@@ -244,30 +217,28 @@ export function QuickCaptureModal({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wide text-[#6E655D] mb-1.5">
-                    Precio total (MXN)
-                  </label>
+                  <label className={labelClass}>Precio (MXN)</label>
                   <input
                     type="number"
                     step="0.01"
                     min="0"
-                    placeholder="Ej. 185.00"
+                    placeholder="185.00"
                     value={price}
                     onChange={(e) => setPrice(e.target.value)}
-                    className="w-full min-h-[44px] rounded-xl border border-[#E7DDD0] bg-white px-3.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A2F]"
+                    className={inputClass}
                     required
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wide text-[#6E655D] mb-1.5">
-                    Tipo
-                  </label>
+                  <label className={labelClass}>Tipo</label>
                   <select
                     value={entryType}
-                    onChange={(e) => setEntryType(e.target.value as PriceEntryType)}
-                    className="w-full min-h-[44px] rounded-xl border border-[#E7DDD0] bg-white px-3.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A2F]"
+                    onChange={(e) =>
+                      setEntryType(e.target.value as PriceEntryType)
+                    }
+                    className={inputClass}
                   >
-                    <option value="purchase">Compra real</option>
+                    <option value="purchase">Compra</option>
                     <option value="quote">Cotización</option>
                   </select>
                 </div>
@@ -275,27 +246,23 @@ export function QuickCaptureModal({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wide text-[#6E655D] mb-1.5">
-                    Cantidad / Presentación
-                  </label>
+                  <label className={labelClass}>Cantidad</label>
                   <input
                     type="number"
                     step="0.01"
                     min="0.01"
                     value={packageQuantity}
                     onChange={(e) => setPackageQuantity(e.target.value)}
-                    className="w-full min-h-[44px] rounded-xl border border-[#E7DDD0] bg-white px-3.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A2F]"
+                    className={inputClass}
                     required
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wide text-[#6E655D] mb-1.5">
-                    Unidad
-                  </label>
+                  <label className={labelClass}>Unidad</label>
                   <select
                     value={packageUnit}
                     onChange={(e) => setPackageUnit(e.target.value as BaseUnit)}
-                    className="w-full min-h-[44px] rounded-xl border border-[#E7DDD0] bg-white px-3.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A2F]"
+                    className={inputClass}
                   >
                     {BASE_UNITS.map((u) => (
                       <option key={u.value} value={u.value}>
@@ -307,15 +274,13 @@ export function QuickCaptureModal({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wide text-[#6E655D] mb-1.5">
-                  Proveedor
-                </label>
+                <label className={labelClass}>Proveedor</label>
                 <select
                   value={supplierId}
                   onChange={(e) => setSupplierId(e.target.value)}
-                  className="w-full min-h-[44px] rounded-xl border border-[#E7DDD0] bg-white px-3.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A2F]"
+                  className={inputClass}
                 >
-                  <option value="">Sin proveedor específico</option>
+                  <option value="">Sin proveedor</option>
                   {suppliers.map((s) => (
                     <option key={s.id} value={s.id}>
                       {s.name}
@@ -325,97 +290,84 @@ export function QuickCaptureModal({
               </div>
 
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wide text-[#6E655D] mb-1.5">
-                  Nota rápida (opcional)
-                </label>
+                <label className={labelClass}>Nota</label>
                 <input
                   type="text"
-                  placeholder="Ej. Precio mayoreo, buena calidad..."
+                  placeholder="Opcional"
                   value={priceNotes}
                   onChange={(e) => setPriceNotes(e.target.value)}
-                  className="w-full min-h-[44px] rounded-xl border border-[#E7DDD0] bg-white px-3.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A2F]"
+                  className={inputClass}
                 />
               </div>
 
               <button
                 type="submit"
-                className="w-full min-h-[48px] rounded-xl bg-[#1E3A2F] text-white font-semibold text-sm hover:bg-[#2C5243] active:scale-[0.99] transition shadow-sm"
+                className="w-full h-10 rounded-lg bg-slate-900 text-white font-medium text-sm hover:bg-slate-800 transition"
               >
-                Guardar precio en historial
+                Guardar precio
               </button>
             </form>
           ) : tab === "note" ? (
-            <form onSubmit={handleSaveNote} className="space-y-4">
+            <form onSubmit={handleSaveNote} className="space-y-3.5">
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wide text-[#6E655D] mb-1.5">
-                  Título de la nota
-                </label>
+                <label className={labelClass}>Título</label>
                 <input
                   type="text"
-                  placeholder="Ej. Recordar pedir lomo sin grasa..."
+                  placeholder="Ej. Comprar charolas antes del 15"
                   value={noteTitle}
                   onChange={(e) => setNoteTitle(e.target.value)}
-                  className="w-full min-h-[44px] rounded-xl border border-[#E7DDD0] bg-white px-3.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A2F]"
+                  className={inputClass}
                   required
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wide text-[#6E655D] mb-1.5">
-                  Detalle
-                </label>
+                <label className={labelClass}>Detalle</label>
                 <textarea
                   rows={4}
-                  placeholder="Escribe libremente como en tu cuaderno..."
                   value={noteContent}
                   onChange={(e) => setNoteContent(e.target.value)}
-                  className="w-full rounded-xl border border-[#E7DDD0] bg-white p-3.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A2F]"
+                  className="w-full rounded-lg border border-slate-200 bg-white p-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wide text-[#6E655D] mb-1.5">
-                  Etiquetas (separadas por coma)
-                </label>
+                <label className={labelClass}>Etiquetas</label>
                 <input
                   type="text"
-                  placeholder="Ej. compras, recetas, urgente"
+                  placeholder="compras, recetas"
                   value={noteTags}
                   onChange={(e) => setNoteTags(e.target.value)}
-                  className="w-full min-h-[44px] rounded-xl border border-[#E7DDD0] bg-white px-3.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A2F]"
+                  className={inputClass}
                 />
               </div>
               <button
                 type="submit"
-                className="w-full min-h-[48px] rounded-xl bg-[#1E3A2F] text-white font-semibold text-sm hover:bg-[#2C5243] active:scale-[0.99] transition shadow-sm"
+                className="w-full h-10 rounded-lg bg-slate-900 text-white font-medium text-sm hover:bg-slate-800 transition"
               >
-                Guardar en el cuaderno
+                Guardar nota
               </button>
             </form>
           ) : (
-            <form onSubmit={handleSaveSupplier} className="space-y-4">
+            <form onSubmit={handleSaveSupplier} className="space-y-3.5">
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wide text-[#6E655D] mb-1.5">
-                  Nombre del proveedor o local
-                </label>
+                <label className={labelClass}>Nombre</label>
                 <input
                   type="text"
-                  placeholder="Ej. Pollería La Palma"
+                  placeholder="Ej. Carnicería Don Ernesto"
                   value={supName}
                   onChange={(e) => setSupName(e.target.value)}
-                  className="w-full min-h-[44px] rounded-xl border border-[#E7DDD0] bg-white px-3.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A2F]"
+                  className={inputClass}
                   required
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wide text-[#6E655D] mb-1.5">
-                    Categoría
-                  </label>
+                  <label className={labelClass}>Categoría</label>
                   <select
                     value={supCategory}
                     onChange={(e) =>
                       setSupCategory(e.target.value as SupplierCategory)
                     }
-                    className="w-full min-h-[44px] rounded-xl border border-[#E7DDD0] bg-white px-3.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A2F]"
+                    className={inputClass}
                   >
                     {SUPPLIER_CATEGORIES.map((c) => (
                       <option key={c.value} value={c.value}>
@@ -425,33 +377,29 @@ export function QuickCaptureModal({
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wide text-[#6E655D] mb-1.5">
-                    Teléfono / WhatsApp
-                  </label>
+                  <label className={labelClass}>WhatsApp</label>
                   <input
                     type="tel"
                     placeholder="55 1234 5678"
                     value={supPhone}
                     onChange={(e) => setSupPhone(e.target.value)}
-                    className="w-full min-h-[44px] rounded-xl border border-[#E7DDD0] bg-white px-3.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A2F]"
+                    className={inputClass}
                   />
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wide text-[#6E655D] mb-1.5">
-                  Ubicación / Puesto
-                </label>
+                <label className={labelClass}>Ubicación</label>
                 <input
                   type="text"
-                  placeholder="Ej. Mercado Central, Local 12"
+                  placeholder="Mercado / Dirección"
                   value={supLocation}
                   onChange={(e) => setSupLocation(e.target.value)}
-                  className="w-full min-h-[44px] rounded-xl border border-[#E7DDD0] bg-white px-3.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A2F]"
+                  className={inputClass}
                 />
               </div>
               <button
                 type="submit"
-                className="w-full min-h-[48px] rounded-xl bg-[#1E3A2F] text-white font-semibold text-sm hover:bg-[#2C5243] active:scale-[0.99] transition shadow-sm"
+                className="w-full h-10 rounded-lg bg-slate-900 text-white font-medium text-sm hover:bg-slate-800 transition"
               >
                 Agregar proveedor
               </button>

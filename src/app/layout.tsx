@@ -1,25 +1,19 @@
 import type { Metadata, Viewport } from "next";
-import { Fraunces, Plus_Jakarta_Sans } from "next/font/google";
+import { Inter } from "next/font/google";
 import "./globals.css";
 import { GastreliaProvider } from "@/lib/store";
 import { AppShell } from "@/components/AppShell";
 
-const plusJakarta = Plus_Jakarta_Sans({
+const inter = Inter({
   subsets: ["latin"],
-  variable: "--font-plus-jakarta",
-  display: "swap",
-});
-
-const fraunces = Fraunces({
-  subsets: ["latin"],
-  variable: "--font-fraunces",
+  variable: "--font-inter",
   display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "Gastrelia — Cenas Navideñas",
+  title: "Gastrelia",
   description:
-    "Organiza proveedores, historial de precios, recetario, pedidos y contabilidad de cenas navideñas desde tu iPad o iPhone.",
+    "Sistema de gestión para cenas navideñas: pedidos, compras, recetario, precios y finanzas.",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
@@ -38,7 +32,7 @@ export const viewport: Viewport = {
   maximumScale: 1,
   userScalable: false,
   viewportFit: "cover",
-  themeColor: "#1E3A2F",
+  themeColor: "#0F172A",
 };
 
 export default function RootLayout({
@@ -47,11 +41,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="es-MX"
-      className={`${plusJakarta.variable} ${fraunces.variable}`}
-    >
-      <body className="antialiased bg-[#FAF6F0] text-[#231F1D] selection:bg-[#1E3A2F]/15">
+    <html lang="es-MX" className={inter.variable}>
+      <body className="antialiased bg-slate-50 text-slate-900 selection:bg-indigo-600/15">
         <GastreliaProvider>
           <AppShell>{children}</AppShell>
         </GastreliaProvider>

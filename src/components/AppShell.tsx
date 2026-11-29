@@ -17,76 +17,51 @@ import {
   Flame,
   Cloud,
   HardDrive,
-  Sparkles,
 } from "lucide-react";
 import { useGastrelia } from "@/lib/store";
 import { QuickCaptureModal } from "@/components/QuickCaptureModal";
 
-const PRIMARY_NAV = [
-  { href: "/", label: "Inicio", shortLabel: "Inicio", icon: LayoutDashboard, mobileTab: true },
+interface NavItem {
+  href: string;
+  label: string;
+  shortLabel: string;
+  icon: React.ComponentType<{ className?: string }>;
+}
+
+const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
   {
-    href: "/pedidos",
-    label: "Pedidos y Clientes",
-    shortLabel: "Pedidos",
-    icon: ShoppingBag,
-    mobileTab: true,
+    title: "Operación",
+    items: [
+      { href: "/", label: "Inicio", shortLabel: "Inicio", icon: LayoutDashboard },
+      { href: "/pedidos", label: "Pedidos y Clientes", shortLabel: "Pedidos", icon: ShoppingBag },
+      { href: "/compras", label: "Lista de Compras", shortLabel: "Compras", icon: ShoppingCart },
+      { href: "/cocina", label: "Cocina", shortLabel: "Cocina", icon: Flame },
+    ],
   },
   {
-    href: "/cocina",
-    label: "Hoja de Cocina",
-    shortLabel: "Cocina",
-    icon: Flame,
-    mobileTab: false,
+    title: "Catálogo",
+    items: [
+      { href: "/precios", label: "Insumos y Precios", shortLabel: "Precios", icon: TrendingUp },
+      { href: "/recetario", label: "Recetas y Paquetes", shortLabel: "Recetas", icon: ChefHat },
+      { href: "/proveedores", label: "Proveedores", shortLabel: "Proveedores", icon: Store },
+    ],
   },
   {
-    href: "/compras",
-    label: "Lista de Compras",
-    shortLabel: "Compras",
-    icon: ShoppingCart,
-    mobileTab: true,
+    title: "Gestión",
+    items: [
+      { href: "/finanzas", label: "Finanzas", shortLabel: "Finanzas", icon: Wallet },
+      { href: "/cuaderno", label: "Cuaderno", shortLabel: "Notas", icon: BookOpen },
+      { href: "/temporadas", label: "Temporadas", shortLabel: "Temporadas", icon: CalendarRange },
+    ],
   },
-  {
-    href: "/recetario",
-    label: "Recetario y Costeo",
-    shortLabel: "Recetas",
-    icon: ChefHat,
-    mobileTab: true,
-  },
-  {
-    href: "/precios",
-    label: "Insumos y Precios",
-    shortLabel: "Precios",
-    icon: TrendingUp,
-    mobileTab: false,
-  },
-  {
-    href: "/proveedores",
-    label: "Proveedores",
-    shortLabel: "Proveedores",
-    icon: Store,
-    mobileTab: false,
-  },
-  {
-    href: "/finanzas",
-    label: "Contabilidad",
-    shortLabel: "Finanzas",
-    icon: Wallet,
-    mobileTab: true,
-  },
-  {
-    href: "/cuaderno",
-    label: "Cuaderno",
-    shortLabel: "Cuaderno",
-    icon: BookOpen,
-    mobileTab: false,
-  },
-  {
-    href: "/temporadas",
-    label: "Temporadas",
-    shortLabel: "Temporadas",
-    icon: CalendarRange,
-    mobileTab: false,
-  },
+];
+
+const MOBILE_TABS: NavItem[] = [
+  { href: "/", label: "Inicio", shortLabel: "Inicio", icon: LayoutDashboard },
+  { href: "/pedidos", label: "Pedidos", shortLabel: "Pedidos", icon: ShoppingBag },
+  { href: "/precios", label: "Precios", shortLabel: "Precios", icon: TrendingUp },
+  { href: "/recetario", label: "Recetas", shortLabel: "Recetas", icon: ChefHat },
+  { href: "/finanzas", label: "Finanzas", shortLabel: "Finanzas", icon: Wallet },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -96,95 +71,99 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [quickOpen, setQuickOpen] = useState(false);
 
   return (
-    <div className="min-h-dvh flex flex-col lg:flex-row bg-[#FAF6F0]">
+    <div className="min-h-dvh flex flex-col lg:flex-row bg-slate-50 text-slate-900">
       {/* ================= iPad Landscape / Desktop Sidebar ================= */}
-      <aside className="hidden lg:flex lg:flex-col lg:w-72 lg:fixed lg:inset-y-0 bg-[#1E3A2F] text-[#FAF6F0] border-r border-[#162C23] z-30">
+      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 bg-white border-r border-slate-200 z-30">
         {/* Brand */}
-        <div className="px-6 pt-6 pb-5 flex items-center gap-3">
-          <div className="h-11 w-11 rounded-2xl bg-[#FAF6F0]/10 border border-[#D4A373]/30 flex items-center justify-center shrink-0">
-            <Sparkles className="h-5 w-5 text-[#D4A373]" />
-          </div>
-          <div>
-            <h1 className="font-display text-2xl font-semibold tracking-tight leading-none text-white">
+        <div className="px-5 h-16 flex items-center justify-between border-b border-slate-100">
+          <Link href="/" className="flex items-center gap-2.5">
+            <div className="h-8 w-8 rounded-lg bg-slate-900 text-white flex items-center justify-center font-bold text-sm tracking-tight">
+              G
+            </div>
+            <span className="text-base font-semibold tracking-tight text-slate-900">
               Gastrelia
-            </h1>
-            <p className="text-xs text-[#C8D5CE] mt-1">
-              Cenas Navideñas
-            </p>
-          </div>
+            </span>
+          </Link>
+          <span className="text-[10px] font-medium px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">
+            {activeSeason?.year ?? "2026"}
+          </span>
         </div>
 
-        {/* Active Season Switcher */}
-        <div className="px-4 pb-4">
-          <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#A9BEB3] px-2 mb-1.5">
-            Temporada activa
-          </label>
+        {/* Season Switcher + Quick Action */}
+        <div className="p-3.5 space-y-2 border-b border-slate-100">
           <select
             value={activeSeason?.id ?? ""}
             onChange={(e) => setActiveSeasonId(e.target.value)}
-            className="w-full min-h-[44px] rounded-xl bg-[#274A3C] border border-[#3B6454] px-3 text-sm font-medium text-white focus:outline-none focus:ring-2 focus:ring-[#D4A373]"
+            aria-label="Temporada activa"
+            className="w-full h-9 rounded-lg bg-slate-50 border border-slate-200 px-2.5 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"
           >
             {seasons.map((s) => (
-              <option key={s.id} value={s.id} className="text-[#231F1D] bg-white">
-                {s.name} {s.status === "active" ? "• Activa" : s.status === "closed" ? "• Cerrada" : ""}
+              <option key={s.id} value={s.id}>
+                {s.name}
               </option>
             ))}
           </select>
-        </div>
 
-        {/* Quick Capture CTA */}
-        <div className="px-4 pb-5">
           <button
             type="button"
             onClick={() => setQuickOpen(true)}
-            className="w-full min-h-[46px] rounded-xl bg-[#D4A373] text-[#1E3A2F] font-semibold text-sm flex items-center justify-center gap-2 hover:bg-[#DFB285] active:scale-[0.98] transition shadow-sm"
+            className="w-full h-9 rounded-lg bg-slate-900 text-white font-medium text-xs flex items-center justify-center gap-1.5 hover:bg-slate-800 active:scale-[0.99] transition"
           >
-            <Plus className="h-4 w-4 stroke-[2.5]" />
-            Captura rápida
+            <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
+            Anotar rápido
           </button>
         </div>
 
-        {/* Main Navigation */}
-        <nav className="flex-1 px-3 space-y-1 overflow-y-auto">
-          {PRIMARY_NAV.map((item) => {
-            const Icon = item.icon;
-            const active =
-              item.href === "/"
-                ? pathname === "/"
-                : pathname.startsWith(item.href);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`flex items-center gap-3 px-3.5 min-h-[46px] rounded-xl text-sm font-medium transition ${
-                  active
-                    ? "bg-[#FAF6F0] text-[#1E3A2F] shadow-xs"
-                    : "text-[#DCE6E0] hover:bg-white/10"
-                }`}
-              >
-                <Icon
-                  className={`h-5 w-5 shrink-0 ${
-                    active ? "text-[#B85D3B]" : "text-[#A9BEB3]"
-                  }`}
-                />
-                <span>{item.label}</span>
-              </Link>
-            );
-          })}
+        {/* Grouped Navigation */}
+        <nav className="flex-1 px-3 py-3 space-y-5 overflow-y-auto">
+          {NAV_GROUPS.map((group) => (
+            <div key={group.title}>
+              <p className="px-2.5 mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                {group.title}
+              </p>
+              <div className="space-y-0.5">
+                {group.items.map((item) => {
+                  const Icon = item.icon;
+                  const active =
+                    item.href === "/"
+                      ? pathname === "/"
+                      : pathname.startsWith(item.href);
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className={`flex items-center gap-2.5 px-2.5 h-9 rounded-lg text-[13px] font-medium transition ${
+                        active
+                          ? "bg-slate-900 text-white"
+                          : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                      }`}
+                    >
+                      <Icon
+                        className={`h-4 w-4 shrink-0 ${
+                          active ? "text-indigo-300" : "text-slate-400"
+                        }`}
+                      />
+                      <span>{item.label}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </nav>
 
-        {/* Footer Sync Indicator */}
-        <div className="p-4 border-t border-white/10">
-          <div className="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-black/15 text-xs text-[#C8D5CE]">
+        {/* Footer Sync Badge */}
+        <div className="px-4 py-3 border-t border-slate-100">
+          <div className="flex items-center gap-2 text-[11px] text-slate-500">
             {storageMode === "supabase" ? (
               <>
-                <Cloud className="h-4 w-4 text-emerald-300 shrink-0" />
-                <span>Sincronizado con Supabase</span>
+                <Cloud className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                <span>Nube activa</span>
               </>
             ) : (
               <>
-                <HardDrive className="h-4 w-4 text-[#D4A373] shrink-0" />
-                <span>Modo local (listo para nube)</span>
+                <HardDrive className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+                <span>Modo local</span>
               </>
             )}
           </div>
@@ -192,63 +171,54 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* ================= Mobile / iPhone Top Bar ================= */}
-      <header className="lg:hidden sticky top-0 z-30 bg-[#1E3A2F] text-white px-4 pt-safe pb-3 shadow-xs">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="h-9 w-9 rounded-xl bg-white/10 border border-[#D4A373]/30 flex items-center justify-center shrink-0">
-              <Sparkles className="h-4 w-4 text-[#D4A373]" />
+      <header className="lg:hidden sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 px-4 pt-safe pb-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="h-7 w-7 rounded-md bg-slate-900 text-white flex items-center justify-center font-bold text-xs shrink-0">
+              G
             </div>
-            <div className="min-w-0">
-              <span className="font-display text-lg font-semibold leading-none block">
-                Gastrelia
-              </span>
-              <select
-                value={activeSeason?.id ?? ""}
-                onChange={(e) => setActiveSeasonId(e.target.value)}
-                aria-label="Cambiar temporada"
-                className="mt-0.5 bg-transparent text-xs text-[#D4A373] font-medium focus:outline-none truncate max-w-[170px]"
-              >
-                {seasons.map((s) => (
-                  <option
-                    key={s.id}
-                    value={s.id}
-                    className="text-[#231F1D] bg-white"
-                  >
-                    {s.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <select
+              value={activeSeason?.id ?? ""}
+              onChange={(e) => setActiveSeasonId(e.target.value)}
+              aria-label="Cambiar temporada"
+              className="bg-transparent text-sm font-semibold text-slate-900 focus:outline-none truncate max-w-[140px]"
+            >
+              {seasons.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
             <Link
-              href="/precios"
-              aria-label="Insumos y precios"
-              className="h-10 w-10 rounded-xl bg-white/10 text-[#F3E5D0] flex items-center justify-center active:scale-95 transition"
+              href="/compras"
+              aria-label="Compras"
+              className="h-9 w-9 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 flex items-center justify-center"
             >
-              <TrendingUp className="h-4 w-4" />
+              <ShoppingCart className="h-4 w-4" />
             </Link>
             <Link
               href="/cocina"
-              aria-label="Hoja de cocina"
-              className="h-10 w-10 rounded-xl bg-white/10 text-[#F3E5D0] flex items-center justify-center active:scale-95 transition"
+              aria-label="Cocina"
+              className="h-9 w-9 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 flex items-center justify-center"
             >
               <Flame className="h-4 w-4" />
             </Link>
             <Link
               href="/cuaderno"
               aria-label="Cuaderno"
-              className="h-10 w-10 rounded-xl bg-white/10 text-[#F3E5D0] flex items-center justify-center active:scale-95 transition"
+              className="h-9 w-9 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 flex items-center justify-center"
             >
               <BookOpen className="h-4 w-4" />
             </Link>
             <button
               type="button"
               onClick={() => setQuickOpen(true)}
-              className="h-10 px-3 rounded-xl bg-[#D4A373] text-[#1E3A2F] font-semibold text-xs flex items-center gap-1 active:scale-95 transition shadow-xs"
+              className="h-9 px-3 rounded-lg bg-slate-900 text-white font-medium text-xs flex items-center gap-1"
             >
-              <Plus className="h-4 w-4 stroke-[2.5]" />
+              <Plus className="h-3.5 w-3.5" />
               Anotar
             </button>
           </div>
@@ -256,8 +226,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </header>
 
       {/* ================= Main Workspace ================= */}
-      <main className="flex-1 lg:pl-72 pb-24 lg:pb-10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 lg:py-8">
+      <main className="flex-1 lg:pl-64 pb-20 lg:pb-8">
+        <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 py-5 lg:py-6">
           {children}
         </div>
       </main>
@@ -265,10 +235,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* ================= Mobile / iPhone Bottom Tab Bar ================= */}
       <nav
         aria-label="Navegación principal"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#E7DDD0] pb-safe"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 pb-safe"
       >
         <div className="grid grid-cols-5 px-1 pt-1.5">
-          {PRIMARY_NAV.filter((i) => i.mobileTab).map((item) => {
+          {MOBILE_TABS.map((item) => {
             const Icon = item.icon;
             const active =
               item.href === "/"
@@ -278,24 +248,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex flex-col items-center justify-center py-1.5 rounded-xl transition ${
-                  active ? "text-[#1E3A2F]" : "text-[#8A8077]"
+                className={`flex flex-col items-center justify-center py-1 transition ${
+                  active ? "text-slate-900" : "text-slate-400"
                 }`}
               >
-                <div
-                  className={`px-3 py-1 rounded-full transition ${
-                    active ? "bg-[#1E3A2F]/10" : ""
+                <Icon
+                  className={`h-5 w-5 ${
+                    active ? "text-indigo-600 stroke-[2.25]" : ""
                   }`}
-                >
-                  <Icon
-                    className={`h-5 w-5 ${
-                      active ? "text-[#1E3A2F] stroke-[2.25]" : ""
-                    }`}
-                  />
-                </div>
+                />
                 <span
-                  className={`text-[10px] mt-0.5 font-medium ${
-                    active ? "font-semibold text-[#1E3A2F]" : ""
+                  className={`text-[10px] mt-0.5 ${
+                    active ? "font-semibold text-slate-900" : "font-medium"
                   }`}
                 >
                   {item.shortLabel}
@@ -306,7 +270,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </nav>
 
-      {/* Quick Capture Modal */}
       <QuickCaptureModal
         isOpen={quickOpen}
         onClose={() => setQuickOpen(false)}

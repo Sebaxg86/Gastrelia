@@ -190,23 +190,23 @@ export function RecipeFormModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/45 backdrop-blur-xs p-0 sm:p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-xs p-0 sm:p-4"
       onClick={onClose}
     >
       <div
-        className="w-full sm:max-w-2xl rounded-t-3xl sm:rounded-3xl bg-[#FAF6F0] border border-[#E7DDD0] shadow-2xl overflow-hidden max-h-[92vh] flex flex-col"
+        className="w-full sm:max-w-2xl rounded-t-2xl sm:rounded-xl bg-white border border-slate-200 shadow-2xl overflow-hidden max-h-[92vh] flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between px-5 py-4 bg-white border-b border-[#E7DDD0]">
-          <h2 className="font-display text-lg font-semibold text-[#231F1D]">
+        <div className="flex items-center justify-between px-5 py-3.5 bg-white border-b border-slate-200">
+          <h2 className="text-sm font-semibold text-slate-900">
             {editing ? "Editar receta" : "Nueva receta / sub-receta"}
           </h2>
           <button
             type="button"
             onClick={onClose}
-            className="h-10 w-10 rounded-full flex items-center justify-center text-[#6E655D] hover:bg-[#F4EDE3]"
+            className="h-8 w-8 rounded-lg flex items-center justify-center text-slate-400 hover:bg-slate-100"
           >
-            <X className="h-5 w-5" />
+            <X className="h-4 w-4" />
           </button>
         </div>
 
@@ -510,9 +510,9 @@ export function RecipeFormModal({
 
           <button
             type="submit"
-            className="w-full min-h-[48px] rounded-xl bg-[#1E3A2F] text-white font-semibold text-sm hover:bg-[#2C5243] transition shadow-sm"
+            className="w-full h-10 rounded-lg bg-slate-900 text-white font-medium text-sm hover:bg-slate-800 transition"
           >
-            {editing ? "Guardar cambios de receta" : "Crear receta"}
+            {editing ? "Guardar cambios" : "Crear receta"}
           </button>
         </form>
       </div>

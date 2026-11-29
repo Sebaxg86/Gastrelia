@@ -2,31 +2,22 @@
 
 import React, { useMemo } from "react";
 import Link from "next/link";
-import {
-  Store,
-  ArrowRight,
-  Pin,
-  MessageCircle,
-  Sparkles,
-  CalendarRange,
-  ChefHat,
-  ShoppingBag,
-  ShoppingCart,
-  Wallet,
-  Flame,
-} from "lucide-react";
+import { ArrowRight, Plus, ShoppingCart, Flame } from "lucide-react";
 import { useGastrelia } from "@/lib/store";
-import { buildWhatsAppUrl, formatMXN } from "@/types/gastrelia";
+import {
+  ORDER_STATUS_META,
+  formatMXN,
+  formatShortDate,
+  getOrderPaidAmount,
+} from "@/types/gastrelia";
 
 export default function DashboardPage() {
   const {
     activeSeason,
-    suppliers,
     ingredients,
-    notes,
-    recipes,
-    packages,
     orders,
+    clients,
+    suppliers,
     getIngredientPriceSummary,
     getSeasonFinancialSummary,
   } = useGastrelia();
@@ -36,331 +27,262 @@ export default function DashboardPage() {
     [activeSeason, getSeasonFinancialSummary]
   );
 
-  const seasonOrders = useMemo(
-    () =>
-      orders.filter(
+  const upcomingOrders = useMemo(() => {
+    return orders
+      .filter(
         (o) =>
           (!activeSeason || o.seasonId === activeSeason.id) &&
-          o.status !== "cancelled"
-      ),
-    [orders, activeSeason]
-  );
+          o.status !== "cancelled" &&
+          o.status !== "delivered"
+      )
+      .sort((a, b) =>
+        (a.deliveryDate ?? "9999").localeCompare(b.deliveryDate ?? "9999")
+      )
+      .slice(0, 6);
+  }, [orders, activeSeason]);
 
-  const seasonSoldTotal = useMemo(
-    () => seasonOrders.reduce((sum, o) => sum + o.totalAmount, 0),
-    [seasonOrders]
-  );
-
-  const priceChanges = useMemo(() => {
+  const pricePulse = useMemo(() => {
     return ingredients
       .map((ing) => ({
-        ingredient: ing,
+        ing,
         summary: getIngredientPriceSummary(ing.id),
+        supplier: suppliers.find((s) => s.id === ing.preferredSupplierId),
       }))
-      .filter((item) => item.summary.latest !== undefined)
+      .filter((x) => x.summary.latest !== undefined)
       .sort(
         (a, b) =>
           Math.abs(b.summary.changePct ?? 0) -
           Math.abs(a.summary.changePct ?? 0)
-      );
-  }, [ingredients, getIngredientPriceSummary]);
-
-  const pinnedNotes = useMemo(
-    () => notes.filter((n) => n.isPinned).slice(0, 3),
-    [notes]
-  );
-
-  const favoriteSuppliers = useMemo(
-    () => suppliers.filter((s) => s.isFavorite).slice(0, 4),
-    [suppliers]
-  );
+      )
+      .slice(0, 6);
+  }, [ingredients, suppliers, getIngredientPriceSummary]);
 
   return (
     <div className="space-y-6">
-      {/* Hero Banner */}
-      <section className="rounded-3xl bg-[#1E3A2F] text-white p-6 sm:p-7 relative overflow-hidden shadow-sm">
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-5">
-          <div>
-            <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#D4A373] bg-white/10 px-3 py-1 rounded-full">
-              <Sparkles className="h-3.5 w-3.5" />
-              {activeSeason ? activeSeason.name : "Temporada Navideña"}
-            </span>
-            <h1 className="font-display text-2xl sm:text-4xl font-semibold mt-3 leading-tight">
-              Tu cocina navideña, bajo control
-            </h1>
-            <p className="text-sm text-[#D0DDD6] mt-2 max-w-xl leading-relaxed">
-              Consulta al instante dónde compras cada ingrediente, cómo han
-              subido los precios respecto a años pasados y ten a la mano todas
-              tus notas del cuaderno.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap gap-2.5 shrink-0">
-            <Link
-              href="/pedidos"
-              className="min-h-[46px] px-4 rounded-xl bg-[#D4A373] text-[#1E3A2F] font-semibold text-sm flex items-center gap-2 hover:bg-[#DFB285] transition"
-            >
-              <ShoppingBag className="h-4 w-4" />
-              Pedidos
-            </Link>
-            <Link
-              href="/cocina"
-              className="min-h-[46px] px-4 rounded-xl bg-white/12 text-white border border-white/20 font-semibold text-sm flex items-center gap-2 hover:bg-white/20 transition"
-            >
-              <Flame className="h-4 w-4 text-[#D4A373]" />
-              Hoja de cocina
-            </Link>
-            <Link
-              href="/compras"
-              className="min-h-[46px] px-4 rounded-xl bg-white/12 text-white border border-white/20 font-semibold text-sm flex items-center gap-2 hover:bg-white/20 transition"
-            >
-              <ShoppingCart className="h-4 w-4" />
-              Compras
-            </Link>
-          </div>
+      {/* Minimal Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900">
+            {activeSeason?.name ?? "Resumen"}
+          </h1>
         </div>
-      </section>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/compras"
+            className="h-9 px-3 rounded-lg bg-white border border-slate-200 text-slate-700 text-xs font-medium inline-flex items-center gap-1.5 hover:bg-slate-50 transition"
+          >
+            <ShoppingCart className="h-3.5 w-3.5 text-slate-500" />
+            Compras
+          </Link>
+          <Link
+            href="/cocina"
+            className="h-9 px-3 rounded-lg bg-white border border-slate-200 text-slate-700 text-xs font-medium inline-flex items-center gap-1.5 hover:bg-slate-50 transition"
+          >
+            <Flame className="h-3.5 w-3.5 text-indigo-600" />
+            Cocina
+          </Link>
+          <Link
+            href="/pedidos"
+            className="h-9 px-3.5 rounded-lg bg-slate-900 text-white text-xs font-medium inline-flex items-center gap-1.5 hover:bg-slate-800 transition"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Nuevo pedido
+          </Link>
+        </div>
+      </div>
 
-      {/* KPI Grid */}
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
+      {/* Crisp 4-Column KPI Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <Link
-          href="/recetario"
-          className="rounded-3xl bg-white border border-[#E7DDD0] p-4 sm:p-5 hover:border-[#C6924A] transition"
+          href="/pedidos"
+          className="bg-white border border-slate-200 rounded-xl p-4 hover:border-slate-300 transition"
         >
-          <div className="h-10 w-10 rounded-2xl bg-[#1E3A2F]/10 text-[#1E3A2F] flex items-center justify-center">
-            <ChefHat className="h-5 w-5" />
-          </div>
-          <p className="text-2xl sm:text-3xl font-bold text-[#231F1D] mt-3 tabular-nums">
-            {recipes.length}
+          <p className="text-[11px] font-medium text-slate-500">
+            Vendido ({financial?.ordersCount ?? 0} pedidos)
           </p>
-          <p className="text-xs font-medium text-[#6E655D] mt-0.5">
-            Recetas · {packages.length} paquetes
+          <p className="text-2xl font-semibold text-slate-900 mt-1 tabular-nums">
+            {formatMXN(financial?.totalSoldOrders ?? 0)}
           </p>
         </Link>
 
         <Link
           href="/pedidos"
-          className="rounded-3xl bg-white border border-[#E7DDD0] p-4 sm:p-5 hover:border-[#C6924A] transition"
+          className="bg-white border border-slate-200 rounded-xl p-4 hover:border-slate-300 transition"
         >
-          <div className="h-10 w-10 rounded-2xl bg-[#B85D3B]/10 text-[#B85D3B] flex items-center justify-center">
-            <ShoppingBag className="h-5 w-5" />
-          </div>
-          <p className="text-2xl sm:text-3xl font-bold text-[#231F1D] mt-3 tabular-nums">
-            {seasonOrders.length}
-          </p>
-          <p className="text-xs font-medium text-[#6E655D] mt-0.5">
-            Pedidos · {formatMXN(seasonSoldTotal)}
-          </p>
-        </Link>
-
-        <Link
-          href="/proveedores"
-          className="rounded-3xl bg-white border border-[#E7DDD0] p-4 sm:p-5 hover:border-[#C6924A] transition"
-        >
-          <div className="h-10 w-10 rounded-2xl bg-[#C6924A]/15 text-[#9C6C28] flex items-center justify-center">
-            <Store className="h-5 w-5" />
-          </div>
-          <p className="text-2xl sm:text-3xl font-bold text-[#231F1D] mt-3 tabular-nums">
-            {suppliers.length}
-          </p>
-          <p className="text-xs font-medium text-[#6E655D] mt-0.5">
-            Proveedores y puestos
+          <p className="text-[11px] font-medium text-slate-500">Por cobrar</p>
+          <p className="text-2xl font-semibold text-indigo-600 mt-1 tabular-nums">
+            {formatMXN(financial?.pendingReceivable ?? 0)}
           </p>
         </Link>
 
         <Link
           href="/finanzas"
-          className="rounded-3xl bg-white border border-[#E7DDD0] p-4 sm:p-5 hover:border-[#C6924A] transition"
+          className="bg-white border border-slate-200 rounded-xl p-4 hover:border-slate-300 transition"
         >
-          <div className="h-10 w-10 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
-            <Wallet className="h-5 w-5" />
-          </div>
-          <p className="text-xl sm:text-2xl font-bold text-[#1E3A2F] mt-3 tabular-nums">
-            {financial ? formatMXN(financial.netProfit) : "$0.00"}
-          </p>
-          <p className="text-xs font-medium text-[#6E655D] mt-0.5">
-            Utilidad neta ({activeSeason?.year})
+          <p className="text-[11px] font-medium text-slate-500">Egresos</p>
+          <p className="text-2xl font-semibold text-slate-900 mt-1 tabular-nums">
+            {formatMXN(financial?.totalExpenses ?? 0)}
           </p>
         </Link>
-      </section>
 
-      {/* Main 2-Column Workspace (great on iPad Landscape) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left: Price Inflation Radar */}
-        <section className="lg:col-span-7 rounded-3xl bg-white border border-[#E7DDD0] p-5 sm:p-6 shadow-xs">
-          <div className="flex items-center justify-between gap-2 mb-4">
-            <div>
-              <h2 className="font-display text-xl font-semibold text-[#231F1D]">
-                Pulso de precios e inflación
-              </h2>
-              <p className="text-xs text-[#6E655D] mt-0.5">
-                Comparativa automática contra el registro anterior
-              </p>
-            </div>
+        <Link
+          href="/finanzas"
+          className="bg-white border border-slate-200 rounded-xl p-4 hover:border-slate-300 transition"
+        >
+          <p className="text-[11px] font-medium text-slate-500">
+            Utilidad neta
+          </p>
+          <p className="text-2xl font-semibold text-emerald-600 mt-1 tabular-nums">
+            {formatMXN(financial?.netProfit ?? 0)}
+          </p>
+        </Link>
+      </div>
+
+      {/* Two Clean Tables Side by Side on iPad */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+        {/* Table 1: Upcoming Deliveries */}
+        <section className="xl:col-span-7 bg-white border border-slate-200 rounded-xl overflow-hidden">
+          <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-slate-900">
+              Próximas entregas
+            </h2>
             <Link
-              href="/precios"
-              className="text-xs font-semibold text-[#1E3A2F] inline-flex items-center gap-1 hover:underline"
+              href="/pedidos"
+              className="text-xs font-medium text-indigo-600 hover:text-indigo-700 inline-flex items-center gap-1"
             >
-              Ver todos
-              <ArrowRight className="h-3.5 w-3.5" />
+              Ver todos <ArrowRight className="h-3 w-3" />
             </Link>
           </div>
 
-          <div className="space-y-2.5">
-            {priceChanges.slice(0, 5).map(({ ingredient, summary }) => (
-              <Link
-                key={ingredient.id}
-                href="/precios"
-                className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-[#FAF6F0]/75 border border-[#E7DDD0]/80 hover:border-[#C6924A] transition"
-              >
-                <div className="min-w-0">
-                  <p className="font-semibold text-sm text-[#231F1D] truncate">
-                    {ingredient.name}
-                  </p>
-                  <p className="text-xs text-[#6E655D]">
-                    {summary.historyCount}{" "}
-                    {summary.historyCount === 1
-                      ? "registro histórico"
-                      : "versiones históricas"}
-                  </p>
-                </div>
+          {upcomingOrders.length === 0 ? (
+            <p className="p-8 text-center text-xs text-slate-500">
+              Sin entregas pendientes.
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500">
+                  <tr>
+                    <th className="py-2.5 px-4 font-semibold">Cliente</th>
+                    <th className="py-2.5 px-3 font-semibold">Entrega</th>
+                    <th className="py-2.5 px-3 font-semibold">Estado</th>
+                    <th className="py-2.5 px-3 font-semibold text-right">Total</th>
+                    <th className="py-2.5 px-4 font-semibold text-right">Saldo</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {upcomingOrders.map((ord) => {
+                    const cli = clients.find((c) => c.id === ord.clientId);
+                    const paid = getOrderPaidAmount(ord);
+                    const balance = Math.max(0, ord.totalAmount - paid);
+                    const meta = ORDER_STATUS_META[ord.status];
+                    return (
+                      <tr
+                        key={ord.id}
+                        className="hover:bg-slate-50/80 transition"
+                      >
+                        <td className="py-3 px-4 font-medium text-slate-900">
+                          {cli?.name ?? "Cliente"}
+                        </td>
+                        <td className="py-3 px-3 text-slate-600 whitespace-nowrap">
+                          {ord.deliveryDate
+                            ? formatShortDate(ord.deliveryDate)
+                            : "—"}
+                          {ord.deliveryTime ? ` · ${ord.deliveryTime}` : ""}
+                        </td>
+                        <td className="py-3 px-3">
+                          <span
+                            className={`inline-block text-[10px] font-semibold px-2 py-0.5 rounded-md border ${meta.colorClass}`}
+                          >
+                            {meta.label}
+                          </span>
+                        </td>
+                        <td className="py-3 px-3 text-right font-medium text-slate-900 tabular-nums">
+                          {formatMXN(ord.totalAmount)}
+                        </td>
+                        <td
+                          className={`py-3 px-4 text-right font-semibold tabular-nums ${
+                            balance === 0
+                              ? "text-emerald-600"
+                              : "text-rose-600"
+                          }`}
+                        >
+                          {balance === 0 ? "Pagado" : formatMXN(balance)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
 
-                <div className="flex items-center gap-3 shrink-0">
-                  <div className="text-right">
-                    <p className="font-bold text-sm text-[#1E3A2F] tabular-nums">
+        {/* Table 2: Price Changes */}
+        <section className="xl:col-span-5 bg-white border border-slate-200 rounded-xl overflow-hidden">
+          <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-slate-900">
+              Variación de precios
+            </h2>
+            <Link
+              href="/precios"
+              className="text-xs font-medium text-indigo-600 hover:text-indigo-700 inline-flex items-center gap-1"
+            >
+              Ver todos <ArrowRight className="h-3 w-3" />
+            </Link>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500">
+                <tr>
+                  <th className="py-2.5 px-4 font-semibold">Insumo</th>
+                  <th className="py-2.5 px-3 font-semibold text-right">Actual</th>
+                  <th className="py-2.5 px-4 font-semibold text-right">Cambio</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {pricePulse.map(({ ing, summary, supplier }) => (
+                  <tr key={ing.id} className="hover:bg-slate-50/80 transition">
+                    <td className="py-3 px-4">
+                      <p className="font-medium text-slate-900">{ing.name}</p>
+                      {supplier && (
+                        <p className="text-[11px] text-slate-400">
+                          {supplier.name}
+                        </p>
+                      )}
+                    </td>
+                    <td className="py-3 px-3 text-right font-semibold text-slate-900 tabular-nums whitespace-nowrap">
                       {summary.latest ? formatMXN(summary.latest.unitPrice) : "—"}
-                    </p>
-                    <p className="text-[11px] text-[#8A8077]">
-                      / {ingredient.baseUnit}
-                    </p>
-                  </div>
-                  {summary.changePct !== null && (
-                    <span
-                      className={`text-xs font-bold px-2.5 py-1 rounded-full tabular-nums ${
-                        summary.changePct > 0
-                          ? "bg-[#B85D3B]/12 text-[#B85D3B]"
-                          : summary.changePct < 0
-                          ? "bg-emerald-50 text-emerald-700"
-                          : "bg-stone-100 text-stone-600"
-                      }`}
-                    >
-                      {summary.changePct > 0 ? "+" : ""}
-                      {summary.changePct}%
-                    </span>
-                  )}
-                </div>
-              </Link>
-            ))}
-          </div>
-        </section>
-
-        {/* Right: Pinned Notes & Favorite Suppliers */}
-        <div className="lg:col-span-5 space-y-6">
-          {/* Pinned Notes */}
-          <section className="rounded-3xl bg-white border border-[#E7DDD0] p-5 sm:p-6 shadow-xs">
-            <div className="flex items-center justify-between mb-3">
-              <h2 className="font-display text-lg font-semibold text-[#231F1D] flex items-center gap-2">
-                <Pin className="h-4 w-4 text-[#B85D3B]" />
-                Notas fijadas
-              </h2>
-              <Link
-                href="/cuaderno"
-                className="text-xs font-semibold text-[#1E3A2F] hover:underline"
-              >
-                Ir al cuaderno
-              </Link>
-            </div>
-            {pinnedNotes.length === 0 ? (
-              <p className="text-xs text-[#6E655D]">
-                Fija notas importantes en el cuaderno para verlas siempre aquí.
-              </p>
-            ) : (
-              <div className="space-y-2.5">
-                {pinnedNotes.map((n) => (
-                  <div
-                    key={n.id}
-                    className="p-3.5 rounded-2xl bg-[#FAF6F0] border border-[#E7DDD0]/80"
-                  >
-                    <p className="font-semibold text-sm text-[#231F1D]">
-                      {n.title}
-                    </p>
-                    <p className="text-xs text-[#6E655D] mt-1 line-clamp-2">
-                      {n.content}
-                    </p>
-                  </div>
+                      <span className="text-slate-400 font-normal">
+                        /{ing.baseUnit}
+                      </span>
+                    </td>
+                    <td className="py-3 px-4 text-right tabular-nums">
+                      {summary.changePct !== null ? (
+                        <span
+                          className={`inline-block text-[11px] font-semibold px-2 py-0.5 rounded-md ${
+                            summary.changePct > 0
+                              ? "bg-rose-50 text-rose-700"
+                              : summary.changePct < 0
+                              ? "bg-emerald-50 text-emerald-700"
+                              : "bg-slate-100 text-slate-600"
+                          }`}
+                        >
+                          {summary.changePct > 0 ? "+" : ""}
+                          {summary.changePct}%
+                        </span>
+                      ) : (
+                        <span className="text-slate-400">—</span>
+                      )}
+                    </td>
+                  </tr>
                 ))}
-              </div>
-            )}
-          </section>
-
-          {/* Favorite Suppliers */}
-          <section className="rounded-3xl bg-white border border-[#E7DDD0] p-5 sm:p-6 shadow-xs">
-            <div className="flex items-center justify-between mb-3">
-              <h2 className="font-display text-lg font-semibold text-[#231F1D] flex items-center gap-2">
-                <Store className="h-4 w-4 text-[#1E3A2F]" />
-                Proveedores clave
-              </h2>
-              <Link
-                href="/proveedores"
-                className="text-xs font-semibold text-[#1E3A2F] hover:underline"
-              >
-                Ver todos
-              </Link>
-            </div>
-            <div className="space-y-2.5">
-              {favoriteSuppliers.map((sup) => (
-                <div
-                  key={sup.id}
-                  className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-[#FAF6F0] border border-[#E7DDD0]/80"
-                >
-                  <div className="min-w-0">
-                    <p className="font-semibold text-sm text-[#231F1D] truncate">
-                      {sup.name}
-                    </p>
-                    <p className="text-xs text-[#6E655D] truncate">
-                      {sup.location || sup.hours}
-                    </p>
-                  </div>
-                  {sup.phone && (
-                    <a
-                      href={buildWhatsAppUrl(sup.whatsapp || sup.phone)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="h-9 px-3 rounded-xl bg-[#1E3A2F] text-white text-xs font-semibold flex items-center gap-1.5 shrink-0 hover:bg-[#2C5243] transition"
-                    >
-                      <MessageCircle className="h-3.5 w-3.5" />
-                      WhatsApp
-                    </a>
-                  )}
-                </div>
-              ))}
-            </div>
-          </section>
-        </div>
-      </div>
-
-      {/* Season Quick Link */}
-      {activeSeason?.notes && (
-        <section className="rounded-3xl bg-[#F4EDE3] border border-[#E7DDD0] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-start gap-3">
-            <CalendarRange className="h-5 w-5 text-[#1E3A2F] shrink-0 mt-0.5" />
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-[#6E655D]">
-                Nota de {activeSeason.name}
-              </p>
-              <p className="text-sm text-[#231F1D] mt-0.5">
-                {activeSeason.notes}
-              </p>
-            </div>
+              </tbody>
+            </table>
           </div>
-          <Link
-            href="/temporadas"
-            className="text-xs font-semibold text-[#1E3A2F] hover:underline shrink-0"
-          >
-            Gestionar temporadas →
-          </Link>
         </section>
-      )}
+      </div>
     </div>
   );
 }
