@@ -42,6 +42,7 @@ import {
   sbInsertSeason,
   sbInsertSupplier,
   sbInsertTransaction,
+  sbPatchOrdersKitchen,
   sbUpdateIngredient,
   sbUpdateNote,
   sbUpdateSeason,
@@ -61,6 +62,7 @@ import {
   type ChristmasPackage,
   type Client,
   type Ingredient,
+  type KitchenStage,
   type NotebookEntry,
   type Order,
   type OrderPayment,
@@ -252,6 +254,14 @@ interface GastreliaContextValue extends GastreliaState {
     seasonId: string,
     includeQuoted?: boolean
   ) => KitchenRecipeBatch[];
+  sendOrderToKitchen: (orderId: string) => void;
+  removeOrderFromKitchen: (orderId: string) => void;
+  moveKitchenOrder: (
+    orderId: string,
+    targetStage: KitchenStage,
+    targetIndex?: number
+  ) => void;
+  deliverKitchenOrder: (orderId: string) => void;
 
   // Utility
   resetDemoData: () => void;
@@ -914,16 +924,272 @@ export function GastreliaProvider({ children }: { children: React.ReactNode }) {
 
   const updateOrder = useCallback((id: string, patch: Partial<Order>) => {
     let updatedFull: Order | null = null;
+    const now = new Date().toISOString();
     setState((prev) => ({
       ...prev,
       orders: prev.orders.map((o) => {
         if (o.id !== id) return o;
-        updatedFull = { ...o, ...patch, updatedAt: new Date().toISOString() };
-        return updatedFull;
+        const next: Order = { ...o, ...patch, updatedAt: now };
+        if (patch.status !== undefined && patch.kitchenStage === undefined) {
+          if (patch.status === "preparing" && !o.kitchenStage) {
+            next.kitchenStage = "cooking";
+            next.kitchenSentAt = o.kitchenSentAt ?? now;
+          } else if (patch.status === "ready") {
+            next.kitchenStage = "ready";
+            next.kitchenSentAt = o.kitchenSentAt ?? now;
+          } else if (
+            patch.status === "delivered" ||
+            patch.status === "cancelled"
+          ) {
+            next.kitchenStage = undefined;
+          }
+        }
+        updatedFull = next;
+        return next;
       }),
     }));
     const sb = getSupabaseClient();
     if (sb && updatedFull) void sbUpsertOrder(sb, updatedFull);
+  }, []);
+
+  const sendOrderToKitchen = useCallback((orderId: string) => {
+    const now = new Date().toISOString();
+    let patchToSync: {
+      id: string;
+      status: Order["status"];
+      kitchenStage?: KitchenStage;
+      kitchenPriority: number;
+      kitchenSentAt?: string;
+    } | null = null;
+
+    setState((prev) => {
+      const target = prev.orders.find((o) => o.id === orderId);
+      if (!target) return prev;
+      const queuedSameSeason = prev.orders.filter(
+        (o) => o.seasonId === target.seasonId && o.kitchenStage === "queued"
+      );
+      const maxPrio = queuedSameSeason.reduce(
+        (m, o) => Math.max(m, o.kitchenPriority ?? 0),
+        -1
+      );
+      const nextStatus: Order["status"] =
+        target.status === "quoted" ? "confirmed" : target.status;
+      const nextPriority = maxPrio + 1;
+      patchToSync = {
+        id: orderId,
+        status: nextStatus,
+        kitchenStage: "queued",
+        kitchenPriority: nextPriority,
+        kitchenSentAt: now,
+      };
+      return {
+        ...prev,
+        orders: prev.orders.map((o) =>
+          o.id === orderId
+            ? {
+                ...o,
+                status: nextStatus,
+                kitchenStage: "queued",
+                kitchenPriority: nextPriority,
+                kitchenSentAt: now,
+                updatedAt: now,
+              }
+            : o
+        ),
+      };
+    });
+
+    const sb = getSupabaseClient();
+    if (sb && patchToSync) void sbPatchOrdersKitchen(sb, [patchToSync]);
+  }, []);
+
+  const removeOrderFromKitchen = useCallback((orderId: string) => {
+    const now = new Date().toISOString();
+    let patchToSync: {
+      id: string;
+      status: Order["status"];
+      kitchenStage?: KitchenStage;
+      kitchenPriority: number;
+      kitchenSentAt?: string;
+    } | null = null;
+
+    setState((prev) => {
+      const target = prev.orders.find((o) => o.id === orderId);
+      if (!target) return prev;
+      patchToSync = {
+        id: orderId,
+        status: "confirmed",
+        kitchenStage: undefined,
+        kitchenPriority: 0,
+        kitchenSentAt: undefined,
+      };
+      return {
+        ...prev,
+        orders: prev.orders.map((o) =>
+          o.id === orderId
+            ? {
+                ...o,
+                status: "confirmed",
+                kitchenStage: undefined,
+                kitchenPriority: 0,
+                kitchenSentAt: undefined,
+                updatedAt: now,
+              }
+            : o
+        ),
+      };
+    });
+
+    const sb = getSupabaseClient();
+    if (sb && patchToSync) void sbPatchOrdersKitchen(sb, [patchToSync]);
+  }, []);
+
+  const moveKitchenOrder = useCallback(
+    (orderId: string, targetStage: KitchenStage, targetIndex?: number) => {
+      const now = new Date().toISOString();
+      const stageToStatus = (st: KitchenStage): Order["status"] => {
+        if (st === "cooking") return "preparing";
+        if (st === "ready") return "ready";
+        return "confirmed";
+      };
+
+      const patchesToSync: {
+        id: string;
+        status: Order["status"];
+        kitchenStage?: KitchenStage;
+        kitchenPriority: number;
+        kitchenSentAt?: string;
+      }[] = [];
+
+      setState((prev) => {
+        const moving = prev.orders.find((o) => o.id === orderId);
+        if (!moving) return prev;
+        const sourceStage = moving.kitchenStage;
+        const seasonId = moving.seasonId;
+
+        const targetList = prev.orders
+          .filter(
+            (o) =>
+              o.seasonId === seasonId &&
+              o.kitchenStage === targetStage &&
+              o.id !== orderId
+          )
+          .sort(
+            (a, b) => (a.kitchenPriority ?? 0) - (b.kitchenPriority ?? 0)
+          );
+
+        const clampedIdx =
+          targetIndex === undefined
+            ? targetList.length
+            : Math.max(0, Math.min(targetIndex, targetList.length));
+
+        const updatedMoving: Order = {
+          ...moving,
+          kitchenStage: targetStage,
+          status: stageToStatus(targetStage),
+          kitchenSentAt: moving.kitchenSentAt ?? now,
+          updatedAt: now,
+        };
+        targetList.splice(clampedIdx, 0, updatedMoving);
+
+        const updatesById = new Map<string, Order>();
+        targetList.forEach((ord, idx) => {
+          const nextOrd: Order = {
+            ...ord,
+            kitchenStage: targetStage,
+            kitchenPriority: idx,
+            status:
+              ord.id === orderId ? stageToStatus(targetStage) : ord.status,
+            kitchenSentAt: ord.kitchenSentAt ?? now,
+            updatedAt: now,
+          };
+          updatesById.set(ord.id, nextOrd);
+        });
+
+        if (sourceStage && sourceStage !== targetStage) {
+          const sourceList = prev.orders
+            .filter(
+              (o) =>
+                o.seasonId === seasonId &&
+                o.kitchenStage === sourceStage &&
+                o.id !== orderId
+            )
+            .sort(
+              (a, b) => (a.kitchenPriority ?? 0) - (b.kitchenPriority ?? 0)
+            );
+          sourceList.forEach((ord, idx) => {
+            if ((ord.kitchenPriority ?? 0) !== idx) {
+              updatesById.set(ord.id, {
+                ...ord,
+                kitchenPriority: idx,
+                updatedAt: now,
+              });
+            }
+          });
+        }
+
+        for (const ord of updatesById.values()) {
+          patchesToSync.push({
+            id: ord.id,
+            status: ord.status,
+            kitchenStage: ord.kitchenStage,
+            kitchenPriority: ord.kitchenPriority ?? 0,
+            kitchenSentAt: ord.kitchenSentAt,
+          });
+        }
+
+        return {
+          ...prev,
+          orders: prev.orders.map((o) => updatesById.get(o.id) ?? o),
+        };
+      });
+
+      const sb = getSupabaseClient();
+      if (sb && patchesToSync.length > 0) {
+        void sbPatchOrdersKitchen(sb, patchesToSync);
+      }
+    },
+    []
+  );
+
+  const deliverKitchenOrder = useCallback((orderId: string) => {
+    const now = new Date().toISOString();
+    let patchToSync: {
+      id: string;
+      status: Order["status"];
+      kitchenStage?: KitchenStage;
+      kitchenPriority: number;
+      kitchenSentAt?: string;
+    } | null = null;
+
+    setState((prev) => {
+      const target = prev.orders.find((o) => o.id === orderId);
+      if (!target) return prev;
+      patchToSync = {
+        id: orderId,
+        status: "delivered",
+        kitchenStage: undefined,
+        kitchenPriority: 0,
+        kitchenSentAt: target.kitchenSentAt,
+      };
+      return {
+        ...prev,
+        orders: prev.orders.map((o) =>
+          o.id === orderId
+            ? {
+                ...o,
+                status: "delivered",
+                kitchenStage: undefined,
+                kitchenPriority: 0,
+                updatedAt: now,
+              }
+            : o
+        ),
+      };
+    });
+
+    const sb = getSupabaseClient();
+    if (sb && patchToSync) void sbPatchOrdersKitchen(sb, [patchToSync]);
   }, []);
 
   const deleteOrder = useCallback((id: string) => {
@@ -1518,6 +1784,10 @@ export function GastreliaProvider({ children }: { children: React.ReactNode }) {
       deleteTransaction,
       getSeasonFinancialSummary,
       getKitchenProductionForSeason,
+      sendOrderToKitchen,
+      removeOrderFromKitchen,
+      moveKitchenOrder,
+      deliverKitchenOrder,
       resetDemoData,
     }),
     [
@@ -1568,6 +1838,10 @@ export function GastreliaProvider({ children }: { children: React.ReactNode }) {
       deleteTransaction,
       getSeasonFinancialSummary,
       getKitchenProductionForSeason,
+      sendOrderToKitchen,
+      removeOrderFromKitchen,
+      moveKitchenOrder,
+      deliverKitchenOrder,
       resetDemoData,
     ]
   );

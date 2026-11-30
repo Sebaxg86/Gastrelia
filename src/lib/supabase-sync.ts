@@ -6,6 +6,7 @@ import type {
   DeliveryType,
   Ingredient,
   IngredientCategory,
+  KitchenStage,
   NotebookEntry,
   Order,
   OrderItem,
@@ -253,6 +254,9 @@ export async function fetchAllFromSupabase(
     seasonId: r.season_id,
     clientId: r.client_id,
     status: r.status as OrderStatus,
+    kitchenStage: (r.kitchen_stage as KitchenStage | null) ?? undefined,
+    kitchenPriority: Number(r.kitchen_priority ?? 0),
+    kitchenSentAt: r.kitchen_sent_at ?? undefined,
     deliveryDate: r.delivery_date ?? undefined,
     deliveryTime: r.delivery_time ?? "",
     deliveryType: r.delivery_type as DeliveryType,
@@ -556,6 +560,9 @@ export async function sbUpsertOrder(sb: SupabaseClient, o: Order) {
     season_id: o.seasonId,
     client_id: o.clientId,
     status: o.status,
+    kitchen_stage: o.kitchenStage ?? null,
+    kitchen_priority: o.kitchenPriority ?? 0,
+    kitchen_sent_at: o.kitchenSentAt ?? null,
     delivery_date: o.deliveryDate ?? null,
     delivery_time: o.deliveryTime,
     delivery_type: o.deliveryType,
@@ -579,6 +586,33 @@ export async function sbUpsertOrder(sb: SupabaseClient, o: Order) {
       }))
     );
   }
+}
+
+export async function sbPatchOrdersKitchen(
+  sb: SupabaseClient,
+  patches: {
+    id: string;
+    status: OrderStatus;
+    kitchenStage?: KitchenStage;
+    kitchenPriority: number;
+    kitchenSentAt?: string;
+  }[]
+) {
+  const now = new Date().toISOString();
+  await Promise.all(
+    patches.map((p) =>
+      sb
+        .from("orders")
+        .update({
+          status: p.status,
+          kitchen_stage: p.kitchenStage ?? null,
+          kitchen_priority: p.kitchenPriority,
+          kitchen_sent_at: p.kitchenSentAt ?? null,
+          updated_at: now,
+        })
+        .eq("id", p.id)
+    )
+  );
 }
 
 export async function sbDeleteOrder(sb: SupabaseClient, id: string) {

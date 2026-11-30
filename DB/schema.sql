@@ -1,6 +1,6 @@
 -- ============================================================================
 -- GASTRELIA — Esquema Actualizado de Base de Datos (PostgreSQL / Supabase)
--- Última actualización: 2026-11-29 (Lista de Compras Persistente + Inventario)
+-- Última actualización: 2026-11-30 (Sistema de Comandas / Kanban de Cocina)
 -- ============================================================================
 
 create extension if not exists "pgcrypto";
@@ -186,6 +186,9 @@ create table if not exists public.orders (
   status text not null default 'quoted' check (
     status in ('quoted', 'confirmed', 'preparing', 'ready', 'delivered', 'cancelled')
   ),
+  kitchen_stage text default null check (kitchen_stage in ('queued', 'cooking', 'ready')),
+  kitchen_priority integer not null default 0,
+  kitchen_sent_at timestamptz,
   delivery_date date,
   delivery_time text default '',
   delivery_type text not null default 'pickup' check (delivery_type in ('pickup', 'delivery')),
@@ -198,6 +201,7 @@ create table if not exists public.orders (
 
 create index if not exists idx_orders_season on public.orders(season_id);
 create index if not exists idx_orders_client on public.orders(client_id);
+create index if not exists idx_orders_kitchen on public.orders(season_id, kitchen_stage, kitchen_priority);
 
 create table if not exists public.order_items (
   id uuid primary key default gen_random_uuid(),

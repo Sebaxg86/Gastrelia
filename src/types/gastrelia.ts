@@ -126,6 +126,59 @@ export type OrderStatus =
   | "delivered"
   | "cancelled";
 
+export type KitchenStage = "queued" | "cooking" | "ready";
+
+export const KITCHEN_STAGES: KitchenStage[] = ["queued", "cooking", "ready"];
+
+export const KITCHEN_STAGE_META: Record<
+  KitchenStage,
+  {
+    label: string;
+    shortLabel: string;
+    description: string;
+    dotClass: string;
+    barClass: string;
+    badgeClass: string;
+    activePillClass: string;
+    colTintClass: string;
+    dropRingClass: string;
+  }
+> = {
+  queued: {
+    label: "En cola",
+    shortLabel: "En cola",
+    description: "Listas para entrar a fuego",
+    dotClass: "bg-indigo-500",
+    barClass: "bg-indigo-500",
+    badgeClass: "bg-indigo-50 text-indigo-700 border-indigo-200",
+    activePillClass: "bg-indigo-600 text-white border-indigo-600 shadow-xs",
+    colTintClass: "bg-indigo-50/40 border-indigo-200/70",
+    dropRingClass: "ring-2 ring-indigo-400/70 bg-indigo-50/70 border-indigo-300",
+  },
+  cooking: {
+    label: "En fuego",
+    shortLabel: "En fuego",
+    description: "Cocinándose ahora mismo",
+    dotClass: "bg-amber-500",
+    barClass: "bg-amber-500",
+    badgeClass: "bg-amber-50 text-amber-800 border-amber-200",
+    activePillClass: "bg-amber-500 text-white border-amber-500 shadow-xs",
+    colTintClass: "bg-amber-50/40 border-amber-200/70",
+    dropRingClass: "ring-2 ring-amber-400/70 bg-amber-50/70 border-amber-300",
+  },
+  ready: {
+    label: "Listo para entrega",
+    shortLabel: "Listo",
+    description: "Empacado y esperando salida",
+    dotClass: "bg-emerald-500",
+    barClass: "bg-emerald-500",
+    badgeClass: "bg-emerald-50 text-emerald-700 border-emerald-200",
+    activePillClass: "bg-emerald-600 text-white border-emerald-600 shadow-xs",
+    colTintClass: "bg-emerald-50/40 border-emerald-200/70",
+    dropRingClass: "ring-2 ring-emerald-400/70 bg-emerald-50/70 border-emerald-300",
+  },
+};
+
 export type DeliveryType = "pickup" | "delivery";
 export type PaymentMethod = "efectivo" | "transferencia" | "tarjeta";
 
@@ -165,6 +218,9 @@ export interface Order {
   seasonId: string;
   clientId: string;
   status: OrderStatus;
+  kitchenStage?: KitchenStage;
+  kitchenPriority?: number;
+  kitchenSentAt?: string;
   deliveryDate?: string; // YYYY-MM-DD
   deliveryTime: string;
   deliveryType: DeliveryType;
