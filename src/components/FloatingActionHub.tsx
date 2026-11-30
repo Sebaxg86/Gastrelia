@@ -103,14 +103,14 @@ export function FloatingActionHub() {
 
   return (
     <>
-      {/* Full-Screen Frosted Blur Backdrop (smooth enter & exit) */}
+      {/* Full-Screen Frosted Blur Backdrop (constant backdrop-blur-md + opacity fade = zero Safari flicker!) */}
       <div
         onClick={() => setOpenMenu("none")}
         aria-hidden={!anyOverlayOpen}
-        className={`fixed inset-0 z-40 transition-all duration-300 ease-out ${
+        className={`fixed inset-0 z-40 backdrop-blur-md bg-slate-950/30 transition-opacity duration-250 ease-out ${
           anyOverlayOpen
-            ? "opacity-100 backdrop-blur-md bg-slate-950/30 pointer-events-auto"
-            : "opacity-0 backdrop-blur-none bg-slate-950/0 pointer-events-none"
+            ? "opacity-100 pointer-events-auto"
+            : "opacity-0 pointer-events-none"
         }`}
       />
 
@@ -145,7 +145,7 @@ export function FloatingActionHub() {
                   setActiveModal(action.id);
                 }}
                 style={{ transitionDelay: `${delayMs}ms` }}
-                className={`group flex items-center gap-2.5 pl-4 pr-3 h-11 rounded-full border shadow-lg transition-all duration-250 ease-out active:scale-95 ${
+                className={`cursor-pointer group flex items-center gap-2.5 pl-4 pr-3 h-11 rounded-full border shadow-lg transition-all duration-200 ease-out hover:-translate-y-0.5 active:scale-95 ${
                   isPriority
                     ? "bg-slate-900 text-white border-slate-800 shadow-slate-900/25 hover:bg-slate-800"
                     : "bg-white text-slate-800 border-slate-200/90 shadow-slate-900/10 hover:bg-slate-50"
@@ -198,7 +198,7 @@ export function FloatingActionHub() {
                     setOpenMenu("none");
                   }}
                   style={{ transitionDelay: `${delayMs}ms` }}
-                  className={`flex items-center gap-2.5 pl-3.5 pr-3 h-11 rounded-full border shadow-lg transition-all duration-250 ease-out active:scale-95 ${
+                  className={`cursor-pointer flex items-center gap-2.5 pl-3.5 pr-3 h-11 rounded-full border shadow-lg transition-all duration-200 ease-out hover:-translate-y-0.5 active:scale-95 ${
                     isSelected
                       ? "bg-slate-900 text-white border-slate-800 shadow-slate-900/25"
                       : "bg-white text-slate-800 border-slate-200/90 shadow-slate-900/10 hover:bg-slate-50"
@@ -264,7 +264,7 @@ export function FloatingActionHub() {
                 menuOpen ? "Cerrar menú rápido" : "Añadir cualquier cosa"
               }
               aria-expanded={menuOpen}
-              className={`relative h-16 w-16 lg:h-[72px] lg:w-[72px] rounded-full text-white shadow-2xl ring-1 ring-white/20 flex items-center justify-center transition-all duration-300 ease-out hover:scale-105 active:scale-95 shrink-0 ${
+              className={`cursor-pointer relative h-16 w-16 lg:h-[72px] lg:w-[72px] rounded-full text-white shadow-2xl ring-1 ring-white/20 flex items-center justify-center transition-all duration-300 ease-out hover:scale-105 active:scale-95 shrink-0 ${
                 menuOpen
                   ? "bg-indigo-600 shadow-indigo-600/35"
                   : "bg-slate-900 shadow-slate-900/35 hover:bg-slate-800"
@@ -315,7 +315,7 @@ export function FloatingActionHub() {
                 }
                 aria-label={filterConfig.title}
                 aria-expanded={filterOpen}
-                className={`relative h-14 w-14 lg:h-16 lg:w-16 rounded-full border shadow-xl flex items-center justify-center transition-all duration-300 ease-out hover:scale-105 active:scale-95 shrink-0 ${
+                className={`cursor-pointer relative h-14 w-14 lg:h-16 lg:w-16 rounded-full border shadow-xl flex items-center justify-center transition-all duration-300 ease-out hover:scale-105 active:scale-95 shrink-0 ${
                   filterOpen
                     ? "bg-indigo-600 text-white border-indigo-500 shadow-indigo-600/30"
                     : "bg-white text-slate-800 border-slate-200/90 shadow-slate-900/15 hover:bg-slate-50"

@@ -375,14 +375,14 @@ export default function PedidosPage() {
         )}
       </div>
 
-      {/* Animated Full-Screen Frosted Blur Order Detail Modal (centered over safe workspace) */}
+      {/* Animated Full-Screen Frosted Blur Order Detail Modal (constant blur + opacity = zero flicker) */}
       <div
         onClick={closeOrderDetail}
         aria-hidden={!detailOpen}
-        className={`fixed inset-0 lg:pl-64 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 transition-all duration-300 ease-out ${
+        className={`fixed inset-0 lg:pl-64 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 backdrop-blur-md bg-slate-950/35 transition-opacity duration-250 ease-out ${
           detailOpen
-            ? "opacity-100 backdrop-blur-md bg-slate-950/35 pointer-events-auto"
-            : "opacity-0 backdrop-blur-none bg-slate-950/0 pointer-events-none"
+            ? "opacity-100 pointer-events-auto"
+            : "opacity-0 pointer-events-none"
         }`}
       >
         {activeOrder &&
@@ -431,7 +431,7 @@ export default function PedidosPage() {
                         setEditingOrder(activeOrder);
                         setEditModalOpen(true);
                       }}
-                      className="h-8 px-2.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 inline-flex items-center gap-1"
+                      className="cursor-pointer h-8 px-2.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 hover:border-slate-300 active:scale-95 inline-flex items-center gap-1 transition-all duration-150"
                     >
                       <Edit3 className="h-3.5 w-3.5" />
                       Editar
@@ -444,14 +444,14 @@ export default function PedidosPage() {
                           closeOrderDetail();
                         }
                       }}
-                      className="h-8 w-8 rounded-lg border border-slate-200 text-slate-400 hover:text-rose-600 flex items-center justify-center"
+                      className="cursor-pointer h-8 w-8 rounded-lg border border-slate-200 text-slate-400 hover:text-rose-600 hover:bg-rose-50 hover:border-rose-200 active:scale-90 flex items-center justify-center transition-all duration-150"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
                     <button
                       type="button"
                       onClick={closeOrderDetail}
-                      className="h-8 w-8 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-700 flex items-center justify-center"
+                      className="cursor-pointer h-8 w-8 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-900 active:scale-90 flex items-center justify-center transition-all duration-150"
                     >
                       <X className="h-4 w-4" />
                     </button>
@@ -469,10 +469,10 @@ export default function PedidosPage() {
                           onClick={() =>
                             updateOrder(activeOrder.id, { status: st })
                           }
-                          className={`h-7 px-2.5 rounded-md text-[11px] font-medium border transition ${
+                          className={`cursor-pointer h-7 px-2.5 rounded-md text-[11px] font-medium border active:scale-95 transition-all duration-150 ${
                             activeOrder.status === st
-                              ? "bg-slate-900 text-white border-slate-900"
-                              : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+                              ? "bg-slate-900 text-white border-slate-900 shadow-xs"
+                              : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:border-slate-300 hover:text-slate-900"
                           }`}
                         >
                           {ORDER_STATUS_META[st].label}
@@ -489,7 +489,7 @@ export default function PedidosPage() {
                           )}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="flex-1 h-9 rounded-lg bg-emerald-600 text-white text-xs font-medium flex items-center justify-center gap-1.5 hover:bg-emerald-700"
+                          className="cursor-pointer flex-1 h-9 rounded-lg bg-emerald-600 text-white text-xs font-medium flex items-center justify-center gap-1.5 hover:bg-emerald-700 hover:shadow-sm active:scale-[0.97] transition-all duration-150"
                         >
                           <MessageCircle className="h-3.5 w-3.5" />
                           WhatsApp
@@ -498,7 +498,7 @@ export default function PedidosPage() {
                       <button
                         type="button"
                         onClick={() => handleCopySummary(activeOrder)}
-                        className="flex-1 h-9 rounded-lg border border-slate-200 bg-white text-slate-700 text-xs font-medium flex items-center justify-center gap-1.5 hover:bg-slate-50"
+                        className="cursor-pointer flex-1 h-9 rounded-lg border border-slate-200 bg-white text-slate-700 text-xs font-medium flex items-center justify-center gap-1.5 hover:bg-slate-50 hover:border-slate-300 active:scale-[0.97] transition-all duration-150"
                       >
                         {copiedId === activeOrder.id ? (
                           <>
@@ -626,7 +626,7 @@ export default function PedidosPage() {
                         </select>
                         <button
                           type="submit"
-                          className="col-span-4 h-9 rounded-lg bg-slate-900 text-white text-xs font-medium hover:bg-slate-800"
+                          className="cursor-pointer col-span-4 h-9 rounded-lg bg-slate-900 text-white text-xs font-medium hover:bg-slate-800 hover:shadow-sm active:scale-[0.97] transition-all duration-150"
                         >
                           Abonar
                         </button>

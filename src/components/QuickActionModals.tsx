@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   X,
   ArrowLeft,
@@ -139,11 +139,12 @@ export function QuickActionModals({
     addNote,
   } = useGastrelia();
 
-  // Keep last modal rendered during smooth exit animation
+  // Deterministic keyframe phase (zero rAF glitches or re-open flicker)
   const [renderedModal, setRenderedModal] = useState<QuickModalKind | null>(
     activeModal
   );
-  const [isVisible, setIsVisible] = useState(false);
+  const [isClosing, setIsClosing] = useState(false);
+  const prevModalRef = useRef<QuickModalKind | null>(null);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
 
   // Nested sub-modal inside "price" to create Supplier or Ingredient on the fly!
@@ -204,10 +205,12 @@ export function QuickActionModals({
     });
   }, [orders]);
 
-  // Animate enter / exit & initialize fields on open
+  // Initialize ONLY when activeModal changes to a new modal (not on store edits!)
   useEffect(() => {
-    if (activeModal) {
+    if (activeModal && activeModal !== prevModalRef.current) {
+      prevModalRef.current = activeModal;
       setRenderedModal(activeModal);
+      setIsClosing(false);
       setSavedMsg(null);
       setNestedStep(null);
 
@@ -251,15 +254,14 @@ export function QuickActionModals({
         setNoteContent("");
         setNoteTags("");
       }
-
-      const raf = requestAnimationFrame(() => setIsVisible(true));
-      return () => cancelAnimationFrame(raf);
-    } else {
-      setIsVisible(false);
+    } else if (!activeModal && prevModalRef.current) {
+      prevModalRef.current = null;
+      setIsClosing(true);
       const timer = setTimeout(() => {
         setRenderedModal(null);
         setNestedStep(null);
-      }, 280);
+        setIsClosing(false);
+      }, 190);
       return () => clearTimeout(timer);
     }
   }, [activeModal, ingredients, pendingOrders]);
@@ -308,26 +310,25 @@ export function QuickActionModals({
   };
 
   const inputClass =
-    "w-full h-10 rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 transition";
+    "w-full h-10 rounded-xl border border-slate-200 bg-slate-50/80 px-3 text-sm text-slate-900 placeholder:text-slate-400 hover:border-slate-300 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 transition-all duration-150";
   const labelClass =
     "block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5";
+  const primaryBtnClass =
+    "cursor-pointer w-full h-11 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 hover:shadow-md active:scale-[0.97] transition-all duration-150";
 
   return (
     <div
       onClick={onClose}
-      aria-hidden={!isVisible}
-      className={`fixed inset-0 lg:pl-64 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 transition-all duration-300 ease-out ${
-        isVisible
-          ? "opacity-100 backdrop-blur-md bg-slate-950/35 pointer-events-auto"
-          : "opacity-0 backdrop-blur-none bg-slate-950/0 pointer-events-none"
+      className={`fixed inset-0 lg:pl-64 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 backdrop-blur-md bg-slate-950/35 ${
+        isClosing
+          ? "modal-backdrop-out pointer-events-none"
+          : "modal-backdrop-in pointer-events-auto"
       }`}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className={`w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-white border border-slate-200/90 shadow-2xl overflow-hidden max-h-[90vh] flex flex-col transition-all duration-300 ease-out ${
-          isVisible
-            ? "opacity-100 translate-y-0 scale-100"
-            : "opacity-0 translate-y-6 scale-95"
+        className={`w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-white border border-slate-200/90 shadow-2xl overflow-hidden max-h-[88vh] flex flex-col ${
+          isClosing ? "modal-card-out" : "modal-card-in"
         }`}
       >
         {/* Polished Icon Header */}
@@ -337,7 +338,7 @@ export function QuickActionModals({
               <button
                 type="button"
                 onClick={() => setNestedStep(null)}
-                className="h-9 w-9 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 flex items-center justify-center shrink-0 transition"
+                className="cursor-pointer h-9 w-9 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 hover:border-slate-300 active:scale-90 flex items-center justify-center shrink-0 transition-all duration-150"
                 aria-label="Volver"
               >
                 <ArrowLeft className="h-4 w-4" />
@@ -367,7 +368,7 @@ export function QuickActionModals({
           <button
             type="button"
             onClick={onClose}
-            className="h-8 w-8 rounded-lg flex items-center justify-center text-slate-400 hover:bg-slate-100 hover:text-slate-700 shrink-0 transition"
+            className="cursor-pointer h-8 w-8 rounded-lg flex items-center justify-center text-slate-400 hover:bg-slate-100 hover:text-slate-900 active:scale-90 shrink-0 transition-all duration-150"
           >
             <X className="h-4 w-4" />
           </button>
@@ -469,13 +470,13 @@ export function QuickActionModals({
                 <button
                   type="button"
                   onClick={() => setNestedStep(null)}
-                  className="h-11 px-4 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-600 hover:bg-slate-50"
+                  className="cursor-pointer h-11 px-4 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 active:scale-95 transition-all duration-150"
                 >
                   Volver
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 h-11 rounded-xl bg-slate-900 text-white text-sm font-medium hover:bg-slate-800 transition"
+                  className="cursor-pointer flex-1 h-11 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 hover:shadow-md active:scale-[0.97] transition-all duration-150"
                 >
                   Guardar y usar proveedor
                 </button>
@@ -552,13 +553,13 @@ export function QuickActionModals({
                 <button
                   type="button"
                   onClick={() => setNestedStep(null)}
-                  className="h-11 px-4 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-600 hover:bg-slate-50"
+                  className="cursor-pointer h-11 px-4 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 active:scale-95 transition-all duration-150"
                 >
                   Volver
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 h-11 rounded-xl bg-slate-900 text-white text-sm font-medium hover:bg-slate-800 transition"
+                  className="cursor-pointer flex-1 h-11 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 hover:shadow-md active:scale-[0.97] transition-all duration-150"
                 >
                   Guardar y usar insumo
                 </button>
@@ -622,10 +623,10 @@ export function QuickActionModals({
                 <button
                   type="button"
                   onClick={() => setEntryType("purchase")}
-                  className={`h-10 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition ${
+                  className={`cursor-pointer h-10 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-[0.97] transition-all duration-150 ${
                     entryType === "purchase"
-                      ? "bg-slate-900 text-white border-slate-900"
-                      : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+                      ? "bg-slate-900 text-white border-slate-900 shadow-xs"
+                      : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:border-slate-300 hover:text-slate-900"
                   }`}
                 >
                   <Receipt className="h-3.5 w-3.5" />
@@ -634,10 +635,10 @@ export function QuickActionModals({
                 <button
                   type="button"
                   onClick={() => setEntryType("quote")}
-                  className={`h-10 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition ${
+                  className={`cursor-pointer h-10 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-[0.97] transition-all duration-150 ${
                     entryType === "quote"
-                      ? "bg-slate-900 text-white border-slate-900"
-                      : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+                      ? "bg-slate-900 text-white border-slate-900 shadow-xs"
+                      : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:border-slate-300 hover:text-slate-900"
                   }`}
                 >
                   <FileText className="h-3.5 w-3.5" />
@@ -657,7 +658,7 @@ export function QuickActionModals({
                       setNestIngName("");
                       setNestedStep("new_ingredient");
                     }}
-                    className="text-[11px] font-semibold text-indigo-600 hover:text-indigo-700 inline-flex items-center gap-0.5"
+                    className="cursor-pointer px-2 py-0.5 -mr-1 rounded-md text-[11px] font-semibold text-indigo-600 hover:bg-indigo-50 hover:text-indigo-700 active:scale-95 inline-flex items-center gap-0.5 transition-all duration-150"
                   >
                     <Plus className="h-3 w-3" />
                     Nuevo insumo
@@ -727,7 +728,7 @@ export function QuickActionModals({
                       setSupLoc("");
                       setNestedStep("new_supplier");
                     }}
-                    className="text-[11px] font-semibold text-indigo-600 hover:text-indigo-700 inline-flex items-center gap-0.5"
+                    className="cursor-pointer px-2 py-0.5 -mr-1 rounded-md text-[11px] font-semibold text-indigo-600 hover:bg-indigo-50 hover:text-indigo-700 active:scale-95 inline-flex items-center gap-0.5 transition-all duration-150"
                   >
                     <Plus className="h-3 w-3" />
                     Nuevo proveedor
@@ -758,10 +759,7 @@ export function QuickActionModals({
                 />
               </div>
 
-              <button
-                type="submit"
-                className="w-full h-11 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 active:scale-[0.99] transition"
-              >
+              <button type="submit" className={primaryBtnClass}>
                 Guardar precio
               </button>
             </form>
@@ -797,10 +795,10 @@ export function QuickActionModals({
                 <button
                   type="button"
                   onClick={() => setStockMode("add")}
-                  className={`h-10 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition ${
+                  className={`cursor-pointer h-10 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-[0.97] transition-all duration-150 ${
                     stockMode === "add"
-                      ? "bg-slate-900 text-white border-slate-900"
-                      : "bg-white text-slate-600 border-slate-200"
+                      ? "bg-slate-900 text-white border-slate-900 shadow-xs"
+                      : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:border-slate-300"
                   }`}
                 >
                   <Plus className="h-3.5 w-3.5" />
@@ -809,10 +807,10 @@ export function QuickActionModals({
                 <button
                   type="button"
                   onClick={() => setStockMode("set")}
-                  className={`h-10 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition ${
+                  className={`cursor-pointer h-10 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-[0.97] transition-all duration-150 ${
                     stockMode === "set"
-                      ? "bg-slate-900 text-white border-slate-900"
-                      : "bg-white text-slate-600 border-slate-200"
+                      ? "bg-slate-900 text-white border-slate-900 shadow-xs"
+                      : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:border-slate-300"
                   }`}
                 >
                   <PackageCheck className="h-3.5 w-3.5" />
@@ -839,7 +837,7 @@ export function QuickActionModals({
                       onClick={() =>
                         setStockQty(String((parseFloat(stockQty) || 0) + step))
                       }
-                      className="h-7 px-2.5 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                      className="cursor-pointer h-7 px-2.5 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-100 hover:border-slate-300 active:scale-90 transition-all duration-150"
                     >
                       {step > 0 ? `+${step}` : step}
                     </button>
@@ -855,10 +853,7 @@ export function QuickActionModals({
                 )}
               </div>
 
-              <button
-                type="submit"
-                className="w-full h-11 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 transition"
-              >
+              <button type="submit" className={primaryBtnClass}>
                 Actualizar inventario
               </button>
             </form>
@@ -889,10 +884,10 @@ export function QuickActionModals({
                     setTxType("expense");
                     setTxCategory("insumos");
                   }}
-                  className={`h-10 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition ${
+                  className={`cursor-pointer h-10 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-[0.97] transition-all duration-150 ${
                     txType === "expense"
-                      ? "bg-rose-600 text-white border-rose-600"
-                      : "bg-white text-slate-600 border-slate-200"
+                      ? "bg-rose-600 text-white border-rose-600 shadow-xs"
+                      : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:border-slate-300"
                   }`}
                 >
                   <Minus className="h-3.5 w-3.5" />
@@ -904,10 +899,10 @@ export function QuickActionModals({
                     setTxType("income");
                     setTxCategory("venta_extra");
                   }}
-                  className={`h-10 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition ${
+                  className={`cursor-pointer h-10 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-[0.97] transition-all duration-150 ${
                     txType === "income"
-                      ? "bg-emerald-600 text-white border-emerald-600"
-                      : "bg-white text-slate-600 border-slate-200"
+                      ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
+                      : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:border-slate-300"
                   }`}
                 >
                   <Plus className="h-3.5 w-3.5" />
@@ -945,10 +940,10 @@ export function QuickActionModals({
                         key={m.value}
                         type="button"
                         onClick={() => setTxMethod(m.value)}
-                        className={`h-10 rounded-xl border text-xs font-medium flex items-center justify-center gap-1.5 transition ${
+                        className={`cursor-pointer h-10 rounded-xl border text-xs font-medium flex items-center justify-center gap-1.5 active:scale-95 transition-all duration-150 ${
                           txMethod === m.value
-                            ? "bg-slate-900 text-white border-slate-900"
-                            : "bg-white text-slate-600 border-slate-200"
+                            ? "bg-slate-900 text-white border-slate-900 shadow-xs"
+                            : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:border-slate-300 hover:text-slate-900"
                         }`}
                       >
                         <Icon className="h-3.5 w-3.5" />
@@ -988,10 +983,7 @@ export function QuickActionModals({
                 />
               </div>
 
-              <button
-                type="submit"
-                className="w-full h-11 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 transition"
-              >
+              <button type="submit" className={primaryBtnClass}>
                 Guardar movimiento
               </button>
             </form>
@@ -1084,10 +1076,10 @@ export function QuickActionModals({
                           key={m.value}
                           type="button"
                           onClick={() => setPayMethod(m.value)}
-                          className={`h-10 rounded-xl border text-xs font-medium flex items-center justify-center gap-1.5 transition ${
+                          className={`cursor-pointer h-10 rounded-xl border text-xs font-medium flex items-center justify-center gap-1.5 active:scale-95 transition-all duration-150 ${
                             payMethod === m.value
-                              ? "bg-slate-900 text-white border-slate-900"
-                              : "bg-white text-slate-600 border-slate-200"
+                              ? "bg-slate-900 text-white border-slate-900 shadow-xs"
+                              : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:border-slate-300 hover:text-slate-900"
                           }`}
                         >
                           <Icon className="h-3.5 w-3.5" />
@@ -1098,10 +1090,7 @@ export function QuickActionModals({
                   </div>
                 </div>
 
-                <button
-                  type="submit"
-                  className="w-full h-11 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 transition"
-                >
+                <button type="submit" className={primaryBtnClass}>
                   Registrar pago
                 </button>
               </form>
@@ -1159,10 +1148,7 @@ export function QuickActionModals({
                   className={inputClass}
                 />
               </div>
-              <button
-                type="submit"
-                className="w-full h-11 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 transition"
-              >
+              <button type="submit" className={primaryBtnClass}>
                 Guardar cliente
               </button>
             </form>
@@ -1244,10 +1230,7 @@ export function QuickActionModals({
                   />
                 </div>
               </div>
-              <button
-                type="submit"
-                className="w-full h-11 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 transition"
-              >
+              <button type="submit" className={primaryBtnClass}>
                 Guardar proveedor
               </button>
             </form>
@@ -1303,10 +1286,7 @@ export function QuickActionModals({
                   className={inputClass}
                 />
               </div>
-              <button
-                type="submit"
-                className="w-full h-11 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 transition"
-              >
+              <button type="submit" className={primaryBtnClass}>
                 Guardar nota
               </button>
             </form>

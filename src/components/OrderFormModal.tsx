@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   X,
   Plus,
@@ -71,10 +71,12 @@ export function OrderFormModal({
 
   const sellableRecipes = recipes.filter((r) => !r.isSubrecipe);
 
-  // Smooth mount/unmount animation states
-  const [rendered, setRendered] = useState(isOpen);
-  const [isVisible, setIsVisible] = useState(false);
+  // Deterministic mount/exit state driven by CSS keyframes (zero rAF glitches)
+  const [phase, setPhase] = useState<"closed" | "open" | "closing">(
+    isOpen ? "open" : "closed"
+  );
   const [savedToast, setSavedToast] = useState<string | null>(null);
+  const wasOpenRef = useRef(false);
 
   const [clientId, setClientId] = useState("");
   const [quickClientName, setQuickClientName] = useState("");
@@ -89,9 +91,11 @@ export function OrderFormModal({
   const [notes, setNotes] = useState("");
   const [draftItems, setDraftItems] = useState<DraftOrderItem[]>([]);
 
+  // Initialize form ONLY when transitioning closed -> open
   useEffect(() => {
-    if (isOpen) {
-      setRendered(true);
+    if (isOpen && !wasOpenRef.current) {
+      wasOpenRef.current = true;
+      setPhase("open");
       setSavedToast(null);
       setCreatingClient(false);
       setQuickClientName("");
@@ -141,26 +145,26 @@ export function OrderFormModal({
             : []
         );
       }
-
-      const raf = requestAnimationFrame(() => setIsVisible(true));
-      return () => cancelAnimationFrame(raf);
-    } else {
-      setIsVisible(false);
-      const timer = setTimeout(() => setRendered(false), 280);
+    } else if (!isOpen && wasOpenRef.current) {
+      wasOpenRef.current = false;
+      setPhase("closing");
+      const timer = setTimeout(() => setPhase("closed"), 190);
       return () => clearTimeout(timer);
     }
   }, [isOpen, editing, clients, packages, activeSeason]);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (phase !== "open") return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [isOpen, onClose]);
+  }, [phase, onClose]);
 
-  if (!rendered) return null;
+  if (phase === "closed") return null;
+
+  const isClosing = phase === "closing";
 
   const addItemRow = (kind: "package" | "recipe" | "custom") => {
     const newId = `oi-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
@@ -212,7 +216,10 @@ export function OrderFormModal({
     setDraftItems((prev) =>
       prev.map((d) =>
         d.id === id
-          ? { ...d, quantity: Math.max(0.5, Number((d.quantity + delta).toFixed(2))) }
+          ? {
+              ...d,
+              quantity: Math.max(0.5, Number((d.quantity + delta).toFixed(2))),
+            }
           : d
       )
     );
@@ -273,38 +280,35 @@ export function OrderFormModal({
       setTimeout(() => {
         onSaved?.({ ...editing, ...payload });
         onClose();
-      }, 600);
+      }, 650);
     } else {
       const created = addOrder(payload);
       setSavedToast("Pedido creado");
       setTimeout(() => {
         onSaved?.(created);
         onClose();
-      }, 600);
+      }, 650);
     }
   };
 
   const inputClass =
-    "w-full h-9 rounded-lg border border-slate-200 bg-slate-50/70 px-3 text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 transition";
+    "w-full h-9 rounded-lg border border-slate-200 bg-slate-50/80 px-3 text-xs text-slate-900 placeholder:text-slate-400 hover:border-slate-300 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 transition-all duration-150";
   const labelClass =
     "block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1";
 
   return (
     <div
       onClick={onClose}
-      aria-hidden={!isVisible}
-      className={`fixed inset-0 lg:pl-64 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 transition-all duration-300 ease-out ${
-        isVisible
-          ? "opacity-100 backdrop-blur-md bg-slate-950/35 pointer-events-auto"
-          : "opacity-0 backdrop-blur-none bg-slate-950/0 pointer-events-none"
+      className={`fixed inset-0 lg:pl-64 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 backdrop-blur-md bg-slate-950/35 ${
+        isClosing
+          ? "modal-backdrop-out pointer-events-none"
+          : "modal-backdrop-in pointer-events-auto"
       }`}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className={`w-full sm:max-w-xl h-[86vh] sm:h-auto sm:max-h-[84vh] rounded-t-3xl sm:rounded-2xl bg-white border border-slate-200/90 shadow-2xl overflow-hidden flex flex-col transition-all duration-300 ease-out ${
-          isVisible
-            ? "opacity-100 translate-y-0 scale-100"
-            : "opacity-0 translate-y-8 scale-95"
+        className={`w-full sm:max-w-xl h-[86vh] sm:h-auto sm:max-h-[84vh] rounded-t-3xl sm:rounded-2xl bg-white border border-slate-200/90 shadow-2xl overflow-hidden flex flex-col ${
+          isClosing ? "modal-card-out" : "modal-card-in"
         }`}
       >
         {/* ================= Pinned Header ================= */}
@@ -325,13 +329,13 @@ export function OrderFormModal({
           <button
             type="button"
             onClick={onClose}
-            className="h-8 w-8 rounded-lg flex items-center justify-center text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition"
+            className="cursor-pointer h-8 w-8 rounded-lg flex items-center justify-center text-slate-400 hover:bg-slate-100 hover:text-slate-900 active:scale-90 transition-all duration-150"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        {/* ================= Form Shell (Scrollable Body + Pinned Footer) ================= */}
+        {/* ================= Form Shell ================= */}
         {savedToast ? (
           <div className="flex-1 py-16 flex flex-col items-center justify-center gap-2.5 animate-tab-enter">
             <div className="h-14 w-14 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center">
@@ -356,7 +360,7 @@ export function OrderFormModal({
                   <button
                     type="button"
                     onClick={() => setCreatingClient((v) => !v)}
-                    className="text-[11px] font-semibold text-indigo-600 hover:text-indigo-700 inline-flex items-center gap-0.5"
+                    className="cursor-pointer px-2 py-1 -mr-2 rounded-md text-[11px] font-semibold text-indigo-600 hover:bg-indigo-50 hover:text-indigo-700 active:scale-95 inline-flex items-center gap-0.5 transition-all duration-150"
                   >
                     {creatingClient ? (
                       "Elegir existente"
@@ -401,7 +405,7 @@ export function OrderFormModal({
                         setDeliveryAddress(cli.address);
                       }
                     }}
-                    className={inputClass}
+                    className={`${inputClass} cursor-pointer`}
                   >
                     {clients.map((c) => (
                       <option key={c.id} value={c.id}>
@@ -412,7 +416,7 @@ export function OrderFormModal({
                 )}
               </div>
 
-              {/* 2. Platillos y Paquetes (Bounded Scroll List — Never stretches modal!) */}
+              {/* 2. Platillos y Paquetes (Bounded Scroll List) */}
               <div className="rounded-xl border border-slate-200/90 bg-white p-3.5 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
@@ -423,7 +427,7 @@ export function OrderFormModal({
                       <button
                         type="button"
                         onClick={() => addItemRow("package")}
-                        className="h-7 px-2.5 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-100 text-[11px] font-semibold inline-flex items-center gap-1 hover:bg-indigo-100 transition"
+                        className="cursor-pointer h-7 px-2.5 rounded-lg bg-indigo-50 text-indigo-700 border border-indigo-100 text-[11px] font-semibold inline-flex items-center gap-1 hover:bg-indigo-100 hover:border-indigo-200 active:scale-95 transition-all duration-150"
                       >
                         <Gift className="h-3 w-3" />
                         Paquete
@@ -433,7 +437,7 @@ export function OrderFormModal({
                       <button
                         type="button"
                         onClick={() => addItemRow("recipe")}
-                        className="h-7 px-2.5 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-semibold inline-flex items-center gap-1 hover:bg-slate-200/70 transition"
+                        className="cursor-pointer h-7 px-2.5 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-semibold inline-flex items-center gap-1 hover:bg-slate-200 hover:text-slate-900 active:scale-95 transition-all duration-150"
                       >
                         <ChefHat className="h-3 w-3" />
                         Platillo
@@ -442,7 +446,7 @@ export function OrderFormModal({
                     <button
                       type="button"
                       onClick={() => addItemRow("custom")}
-                      className="h-7 px-2.5 rounded-lg bg-white text-slate-600 border border-slate-200 text-[11px] font-medium inline-flex items-center gap-1 hover:bg-slate-50 transition"
+                      className="cursor-pointer h-7 px-2.5 rounded-lg bg-white text-slate-600 border border-slate-200 text-[11px] font-medium inline-flex items-center gap-1 hover:bg-slate-50 hover:border-slate-300 hover:text-slate-900 active:scale-95 transition-all duration-150"
                     >
                       <Sparkles className="h-3 w-3" />
                       Extra
@@ -460,9 +464,8 @@ export function OrderFormModal({
                     draftItems.map((row) => (
                       <div
                         key={row.id}
-                        className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 flex flex-col sm:flex-row sm:items-center gap-2"
+                        className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 hover:border-slate-300 flex flex-col sm:flex-row sm:items-center gap-2 transition-colors duration-150"
                       >
-                        {/* Selector / Custom Name */}
                         <div className="flex-1 min-w-0">
                           {row.kind === "package" ? (
                             <select
@@ -483,7 +486,7 @@ export function OrderFormModal({
                                   )
                                 );
                               }}
-                              className="w-full h-8 rounded-lg bg-white border border-slate-200 px-2.5 text-xs font-medium text-slate-800"
+                              className="cursor-pointer w-full h-8 rounded-lg bg-white border border-slate-200 hover:border-slate-300 px-2.5 text-xs font-medium text-slate-800 focus:outline-none focus:border-indigo-500 transition-colors"
                             >
                               {packages.map((p) => (
                                 <option key={p.id} value={p.id}>
@@ -510,7 +513,7 @@ export function OrderFormModal({
                                   )
                                 );
                               }}
-                              className="w-full h-8 rounded-lg bg-white border border-slate-200 px-2.5 text-xs font-medium text-slate-800"
+                              className="cursor-pointer w-full h-8 rounded-lg bg-white border border-slate-200 hover:border-slate-300 px-2.5 text-xs font-medium text-slate-800 focus:outline-none focus:border-indigo-500 transition-colors"
                             >
                               {sellableRecipes.map((r) => (
                                 <option key={r.id} value={r.id}>
@@ -532,18 +535,17 @@ export function OrderFormModal({
                                   )
                                 )
                               }
-                              className="w-full h-8 rounded-lg bg-white border border-slate-200 px-2.5 text-xs font-medium text-slate-800"
+                              className="w-full h-8 rounded-lg bg-white border border-slate-200 hover:border-slate-300 px-2.5 text-xs font-medium text-slate-800 focus:outline-none focus:border-indigo-500 transition-colors"
                             />
                           )}
                         </div>
 
-                        {/* Qty Stepper + Price + Remove */}
                         <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
                           <div className="inline-flex items-center rounded-lg border border-slate-200 bg-white h-8 overflow-hidden">
                             <button
                               type="button"
                               onClick={() => stepItemQty(row.id, -0.5)}
-                              className="h-8 w-7 flex items-center justify-center text-slate-500 hover:bg-slate-100"
+                              className="cursor-pointer h-8 w-7 flex items-center justify-center text-slate-500 hover:bg-slate-100 hover:text-slate-900 active:scale-90 transition-all duration-150"
                             >
                               <Minus className="h-3 w-3" />
                             </button>
@@ -553,7 +555,7 @@ export function OrderFormModal({
                             <button
                               type="button"
                               onClick={() => stepItemQty(row.id, 0.5)}
-                              className="h-8 w-7 flex items-center justify-center text-slate-500 hover:bg-slate-100"
+                              className="cursor-pointer h-8 w-7 flex items-center justify-center text-slate-500 hover:bg-slate-100 hover:text-slate-900 active:scale-90 transition-all duration-150"
                             >
                               <Plus className="h-3 w-3" />
                             </button>
@@ -577,7 +579,7 @@ export function OrderFormModal({
                                   )
                                 )
                               }
-                              className="w-full h-8 rounded-lg bg-white border border-slate-200 pl-6 pr-2 text-xs font-semibold text-right text-slate-900 tabular-nums"
+                              className="w-full h-8 rounded-lg bg-white border border-slate-200 hover:border-slate-300 focus:border-indigo-500 focus:outline-none pl-6 pr-2 text-xs font-semibold text-right text-slate-900 tabular-nums transition-colors"
                             />
                           </div>
 
@@ -588,7 +590,7 @@ export function OrderFormModal({
                                 prev.filter((d) => d.id !== row.id)
                               )
                             }
-                            className="h-8 w-8 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center transition"
+                            className="cursor-pointer h-8 w-8 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 active:scale-90 flex items-center justify-center transition-all duration-150"
                             aria-label="Quitar"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
@@ -602,15 +604,14 @@ export function OrderFormModal({
 
               {/* 3. Entrega y Estado */}
               <div className="rounded-xl border border-slate-200/90 bg-white p-3.5 space-y-3">
-                {/* Pickup vs Delivery visual toggle */}
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
                     onClick={() => setDeliveryType("pickup")}
-                    className={`h-9 rounded-lg border text-xs font-semibold flex items-center justify-center gap-1.5 transition ${
+                    className={`cursor-pointer h-9 rounded-lg border text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-[0.97] transition-all duration-150 ${
                       deliveryType === "pickup"
-                        ? "bg-slate-900 text-white border-slate-900"
-                        : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
+                        ? "bg-slate-900 text-white border-slate-900 shadow-xs"
+                        : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:text-slate-900"
                     }`}
                   >
                     <Store className="h-3.5 w-3.5" />
@@ -619,10 +620,10 @@ export function OrderFormModal({
                   <button
                     type="button"
                     onClick={() => setDeliveryType("delivery")}
-                    className={`h-9 rounded-lg border text-xs font-semibold flex items-center justify-center gap-1.5 transition ${
+                    className={`cursor-pointer h-9 rounded-lg border text-xs font-semibold flex items-center justify-center gap-1.5 active:scale-[0.97] transition-all duration-150 ${
                       deliveryType === "delivery"
-                        ? "bg-slate-900 text-white border-slate-900"
-                        : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
+                        ? "bg-slate-900 text-white border-slate-900 shadow-xs"
+                        : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:text-slate-900"
                     }`}
                   >
                     <Truck className="h-3.5 w-3.5" />
@@ -630,7 +631,6 @@ export function OrderFormModal({
                   </button>
                 </div>
 
-                {/* Date & Time */}
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
                     <label className={labelClass}>Fecha</label>
@@ -674,7 +674,6 @@ export function OrderFormModal({
                   </div>
                 )}
 
-                {/* Status Pills */}
                 <div>
                   <label className={labelClass}>Estado inicial</label>
                   <div className="grid grid-cols-4 gap-1.5">
@@ -683,10 +682,10 @@ export function OrderFormModal({
                         key={st.value}
                         type="button"
                         onClick={() => setStatus(st.value)}
-                        className={`h-8 rounded-lg border text-[11px] font-medium inline-flex items-center justify-center gap-1.5 transition ${
+                        className={`cursor-pointer h-8 rounded-lg border text-[11px] font-medium inline-flex items-center justify-center gap-1.5 active:scale-95 transition-all duration-150 ${
                           status === st.value
-                            ? "bg-slate-900 text-white border-slate-900"
-                            : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+                            ? "bg-slate-900 text-white border-slate-900 shadow-xs"
+                            : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:border-slate-300 hover:text-slate-900"
                         }`}
                       >
                         <span
@@ -712,7 +711,7 @@ export function OrderFormModal({
               </div>
             </div>
 
-            {/* ================= Pinned Footer (Total + CTA always visible!) ================= */}
+            {/* ================= Pinned Footer ================= */}
             <div className="px-5 py-3.5 border-t border-slate-200 bg-slate-50/90 flex items-center justify-between gap-4 shrink-0 pb-safe">
               <div>
                 <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
@@ -725,7 +724,7 @@ export function OrderFormModal({
               </div>
               <button
                 type="submit"
-                className="h-11 px-6 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 active:scale-[0.98] transition shadow-sm shrink-0"
+                className="cursor-pointer h-11 px-6 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 hover:shadow-md active:scale-[0.97] transition-all duration-150 shadow-sm shrink-0"
               >
                 {editing ? "Guardar cambios" : "Crear pedido"}
               </button>
