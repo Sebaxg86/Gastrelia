@@ -32,6 +32,7 @@ import {
   sbDeletePriceEntry,
   sbDeleteRecipe,
   sbDeleteSeason,
+  sbDeleteShoppingItem,
   sbDeleteSupplier,
   sbDeleteTransaction,
   sbInsertIngredient,
@@ -49,6 +50,7 @@ import {
   sbUpsertOrder,
   sbUpsertPackage,
   sbUpsertRecipe,
+  sbUpsertShoppingItem,
   seedRemoteDatabase,
 } from "@/lib/supabase-sync";
 import {
@@ -65,6 +67,7 @@ import {
   type PriceEntry,
   type Recipe,
   type Season,
+  type ShoppingItem,
   type Supplier,
   type Transaction,
   type TransactionCategory,
@@ -84,6 +87,7 @@ interface GastreliaState {
   clients: Client[];
   orders: Order[];
   transactions: Transaction[];
+  shoppingItems: ShoppingItem[];
 }
 
 export interface SeasonFinancialSummary {
@@ -232,6 +236,14 @@ interface GastreliaContextValue extends GastreliaState {
     includeQuoted?: boolean
   ) => ShoppingListItem[];
 
+  // Persistent Manual Shopping List (syncs with Inventory!)
+  addShoppingItem: (
+    data: Omit<ShoppingItem, "id" | "isPurchased" | "createdAt" | "updatedAt">
+  ) => ShoppingItem;
+  toggleShoppingItemPurchased: (id: string) => void;
+  deleteShoppingItem: (id: string) => void;
+  clearPurchasedShoppingItems: (seasonId: string) => void;
+
   // Accounting & Kitchen (Fase 4)
   addTransaction: (data: Omit<Transaction, "id" | "createdAt">) => Transaction;
   deleteTransaction: (id: string) => void;
@@ -257,6 +269,7 @@ const DEFAULT_STATE: GastreliaState = {
   clients: SEED_CLIENTS,
   orders: SEED_ORDERS,
   transactions: SEED_TRANSACTIONS,
+  shoppingItems: [],
 };
 
 function makeUuid(): string {
@@ -302,6 +315,7 @@ export function GastreliaProvider({ children }: { children: React.ReactNode }) {
               clients: SEED_CLIENTS,
               orders: SEED_ORDERS,
               transactions: SEED_TRANSACTIONS,
+              shoppingItems: [],
             });
           }
 
@@ -358,6 +372,7 @@ export function GastreliaProvider({ children }: { children: React.ReactNode }) {
             transactions: parsed.transactions?.length
               ? parsed.transactions
               : DEFAULT_STATE.transactions,
+            shoppingItems: parsed.shoppingItems ?? [],
           });
         }
       } catch {
@@ -1081,6 +1096,109 @@ export function GastreliaProvider({ children }: { children: React.ReactNode }) {
     ]
   );
 
+  // Persistent Manual Shopping List (auto-syncs with Inventory on purchase!)
+  const addShoppingItem = useCallback(
+    (
+      data: Omit<ShoppingItem, "id" | "isPurchased" | "createdAt" | "updatedAt">
+    ) => {
+      const now = new Date().toISOString();
+      const created: ShoppingItem = {
+        ...data,
+        id: makeUuid(),
+        isPurchased: false,
+        createdAt: now,
+        updatedAt: now,
+      };
+      setState((prev) => ({
+        ...prev,
+        shoppingItems: [created, ...prev.shoppingItems],
+      }));
+      const sb = getSupabaseClient();
+      if (sb) void sbUpsertShoppingItem(sb, created);
+      return created;
+    },
+    []
+  );
+
+  const toggleShoppingItemPurchased = useCallback((id: string) => {
+    let updatedItem: ShoppingItem | null = null;
+    let stockTargetId: string | null = null;
+    let stockNextVal = 0;
+
+    setState((prev) => {
+      const target = prev.shoppingItems.find((x) => x.id === id);
+      if (!target) return prev;
+      const nextPurchased = !target.isPurchased;
+      updatedItem = {
+        ...target,
+        isPurchased: nextPurchased,
+        updatedAt: new Date().toISOString(),
+      };
+
+      const ing = prev.ingredients.find((i) => i.id === target.ingredientId);
+      const deltaInBase = ing
+        ? convertQuantityToBaseUnit(target.quantity, target.unit, ing.baseUnit)
+        : target.quantity;
+      const signedDelta = nextPurchased ? deltaInBase : -deltaInBase;
+
+      const nextIngredients = prev.ingredients.map((i) => {
+        if (i.id !== target.ingredientId) return i;
+        stockTargetId = i.id;
+        stockNextVal = Math.max(
+          0,
+          Number(((i.stockQuantity ?? 0) + signedDelta).toFixed(3))
+        );
+        return { ...i, stockQuantity: stockNextVal };
+      });
+
+      return {
+        ...prev,
+        ingredients: nextIngredients,
+        shoppingItems: prev.shoppingItems.map((x) =>
+          x.id === id ? updatedItem! : x
+        ),
+      };
+    });
+
+    const sb = getSupabaseClient();
+    if (sb) {
+      if (updatedItem) void sbUpsertShoppingItem(sb, updatedItem);
+      if (stockTargetId) {
+        void sbUpdateIngredient(sb, stockTargetId, {
+          stockQuantity: stockNextVal,
+        });
+      }
+    }
+  }, []);
+
+  const deleteShoppingItem = useCallback((id: string) => {
+    setState((prev) => ({
+      ...prev,
+      shoppingItems: prev.shoppingItems.filter((x) => x.id !== id),
+    }));
+    const sb = getSupabaseClient();
+    if (sb) void sbDeleteShoppingItem(sb, id);
+  }, []);
+
+  const clearPurchasedShoppingItems = useCallback((seasonId: string) => {
+    let idsToDelete: string[] = [];
+    setState((prev) => {
+      idsToDelete = prev.shoppingItems
+        .filter((x) => x.seasonId === seasonId && x.isPurchased)
+        .map((x) => x.id);
+      return {
+        ...prev,
+        shoppingItems: prev.shoppingItems.filter(
+          (x) => !(x.seasonId === seasonId && x.isPurchased)
+        ),
+      };
+    });
+    const sb = getSupabaseClient();
+    if (sb) {
+      for (const id of idsToDelete) void sbDeleteShoppingItem(sb, id);
+    }
+  }, []);
+
   // Accounting & Kitchen (Fase 4)
   const addTransaction = useCallback(
     (data: Omit<Transaction, "id" | "createdAt">) => {
@@ -1392,6 +1510,10 @@ export function GastreliaProvider({ children }: { children: React.ReactNode }) {
       addOrderPayment,
       deleteOrderPayment,
       getShoppingListForSeason,
+      addShoppingItem,
+      toggleShoppingItemPurchased,
+      deleteShoppingItem,
+      clearPurchasedShoppingItems,
       addTransaction,
       deleteTransaction,
       getSeasonFinancialSummary,
@@ -1438,6 +1560,10 @@ export function GastreliaProvider({ children }: { children: React.ReactNode }) {
       addOrderPayment,
       deleteOrderPayment,
       getShoppingListForSeason,
+      addShoppingItem,
+      toggleShoppingItemPurchased,
+      deleteShoppingItem,
+      clearPurchasedShoppingItems,
       addTransaction,
       deleteTransaction,
       getSeasonFinancialSummary,

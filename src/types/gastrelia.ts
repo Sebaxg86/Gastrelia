@@ -304,6 +304,19 @@ export function getTransactionCategoryLabel(cat: TransactionCategory): string {
   return TRANSACTION_CATEGORIES.find((c) => c.value === cat)?.label ?? cat;
 }
 
+export interface ShoppingItem {
+  id: string;
+  seasonId: string;
+  ingredientId: string;
+  supplierId?: string;
+  quantity: number;
+  unit: BaseUnit;
+  isPurchased: boolean;
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface Season {
   id: string;
   name: string;

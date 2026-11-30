@@ -20,6 +20,7 @@ import type {
   RecipeIngredientItem,
   Season,
   SeasonStatus,
+  ShoppingItem,
   Supplier,
   SupplierCategory,
   Transaction,
@@ -38,6 +39,7 @@ export interface FullRemoteData {
   clients: Client[];
   orders: Order[];
   transactions: Transaction[];
+  shoppingItems: ShoppingItem[];
 }
 
 export async function fetchAllFromSupabase(
@@ -58,6 +60,7 @@ export async function fetchAllFromSupabase(
     orderItemsRes,
     orderPaymentsRes,
     transactionsRes,
+    shoppingItemsRes,
   ] = await Promise.all([
     sb.from("seasons").select("*").order("year", { ascending: false }),
     sb.from("suppliers").select("*").order("created_at", { ascending: false }),
@@ -76,6 +79,7 @@ export async function fetchAllFromSupabase(
     sb.from("order_items").select("*"),
     sb.from("order_payments").select("*").order("paid_at", { ascending: false }),
     sb.from("transactions").select("*").order("occurred_at", { ascending: false }),
+    sb.from("shopping_items").select("*").order("created_at", { ascending: false }),
   ]);
 
   const seasons: Season[] = (seasonsRes.data ?? []).map((r) => ({
@@ -275,6 +279,21 @@ export async function fetchAllFromSupabase(
     createdAt: r.created_at,
   }));
 
+  const shoppingItems: ShoppingItem[] = (shoppingItemsRes.data ?? []).map(
+    (r) => ({
+      id: r.id,
+      seasonId: r.season_id,
+      ingredientId: r.ingredient_id,
+      supplierId: r.supplier_id ?? undefined,
+      quantity: Number(r.quantity),
+      unit: r.unit as BaseUnit,
+      isPurchased: Boolean(r.is_purchased),
+      notes: r.notes ?? "",
+      createdAt: r.created_at,
+      updatedAt: r.updated_at,
+    })
+  );
+
   return {
     seasons,
     suppliers,
@@ -286,6 +305,7 @@ export async function fetchAllFromSupabase(
     clients,
     orders,
     transactions,
+    shoppingItems,
   };
 }
 
@@ -607,6 +627,28 @@ export async function sbDeleteTransaction(sb: SupabaseClient, id: string) {
   await sb.from("transactions").delete().eq("id", id);
 }
 
+// Shopping Items
+export async function sbUpsertShoppingItem(
+  sb: SupabaseClient,
+  item: ShoppingItem
+) {
+  await sb.from("shopping_items").upsert({
+    id: item.id,
+    season_id: item.seasonId,
+    ingredient_id: item.ingredientId,
+    supplier_id: item.supplierId ?? null,
+    quantity: item.quantity,
+    unit: item.unit,
+    is_purchased: item.isPurchased,
+    notes: item.notes,
+    updated_at: new Date().toISOString(),
+  });
+}
+
+export async function sbDeleteShoppingItem(sb: SupabaseClient, id: string) {
+  await sb.from("shopping_items").delete().eq("id", id);
+}
+
 /**
  * Si la base de datos remota está completamente vacía, inserta los datos de
  * ejemplo con UUIDs reales para que la app arranque lista para probarse.
@@ -730,6 +772,8 @@ export async function seedRemoteDatabase(
   }));
   for (const tx of transactions) await sbInsertTransaction(sb, tx);
 
+  const shoppingItems: ShoppingItem[] = [];
+
   return {
     seasons,
     suppliers,
@@ -741,5 +785,6 @@ export async function seedRemoteDatabase(
     clients,
     orders,
     transactions,
+    shoppingItems,
   };
 }

@@ -25,6 +25,7 @@ import {
   Package,
   AlertCircle,
   Clock,
+  ShoppingCart,
 } from "lucide-react";
 import { useGastrelia } from "@/lib/store";
 import {
@@ -33,6 +34,7 @@ import {
   SUPPLIER_CATEGORIES,
   TRANSACTION_CATEGORIES,
   calculateNormalizedUnitPrice,
+  convertQuantityToBaseUnit,
   formatMXN,
   getOrderPaidAmount,
   type BaseUnit,
@@ -45,6 +47,7 @@ import {
 } from "@/types/gastrelia";
 
 export type QuickModalKind =
+  | "shopping"
   | "price"
   | "stock"
   | "expense"
@@ -67,6 +70,12 @@ const MODAL_META: Record<
     badgeClass: string;
   }
 > = {
+  shopping: {
+    title: "Agregar a compras",
+    subtitle: "Anota un insumo por comprar y con qué proveedor",
+    icon: ShoppingCart,
+    badgeClass: "bg-indigo-50 text-indigo-600 border-indigo-100",
+  },
   price: {
     title: "Registrar precio",
     subtitle: "Actualiza historial y costo unitario automático",
@@ -140,6 +149,8 @@ export function QuickActionModals({
     addClient,
     addSupplier,
     addNote,
+    addShoppingItem,
+    getIngredientPriceSummary,
   } = useGastrelia();
 
   const [renderedModal, setRenderedModal] = useState<QuickModalKind | null>(
@@ -153,6 +164,11 @@ export function QuickActionModals({
   const [nestedStep, setNestedStep] = useState<
     null | "new_supplier" | "new_ingredient"
   >(null);
+
+  // Shopping item form
+  const [shopQty, setShopQty] = useState("1");
+  const [shopUnit, setShopUnit] = useState<BaseUnit>("kg");
+  const [shopNote, setShopNote] = useState("");
 
   // Price form
   const [ingId, setIngId] = useState("");
@@ -218,16 +234,23 @@ export function QuickActionModals({
       setSavedMsg(null);
       setNestedStep(null);
 
-      if (activeModal === "price" || activeModal === "stock") {
+      if (
+        activeModal === "price" ||
+        activeModal === "stock" ||
+        activeModal === "shopping"
+      ) {
         const first = ingredients[0];
         setIngId(first?.id ?? "");
         setPkgUnit(first?.baseUnit ?? "kg");
+        setShopUnit(first?.baseUnit ?? "kg");
         setSupId(first?.preferredSupplierId ?? "");
         setPriceVal("");
         setPkgQty("1");
         setPriceNote("");
         setStockQty("");
         setStockMode("add");
+        setShopQty("1");
+        setShopNote("");
       } else if (activeModal === "payment") {
         const firstOrd = pendingOrders[0];
         setPayOrderId(firstOrd?.id ?? "");
@@ -280,6 +303,23 @@ export function QuickActionModals({
     () => ingredients.find((i) => i.id === ingId),
     [ingredients, ingId]
   );
+
+  const parsedShopQty = useMemo(() => {
+    const v = parseFloat(shopQty);
+    return isNaN(v) || v <= 0 ? 0 : v;
+  }, [shopQty]);
+
+  const previewShoppingCost = useMemo(() => {
+    if (!selectedIngredient || parsedShopQty <= 0) return 0;
+    const sum = getIngredientPriceSummary(selectedIngredient.id);
+    const unitPrice = sum.latest?.unitPrice ?? 0;
+    const qtyBase = convertQuantityToBaseUnit(
+      parsedShopQty,
+      shopUnit,
+      selectedIngredient.baseUnit
+    );
+    return Number((qtyBase * unitPrice).toFixed(2));
+  }, [selectedIngredient, parsedShopQty, shopUnit, getIngredientPriceSummary]);
 
   const previewUnitPrice = useMemo(() => {
     if (!selectedIngredient) return null;
@@ -392,7 +432,9 @@ export function QuickActionModals({
               </h2>
               <p className="text-[11px] text-slate-500 truncate">
                 {nestedStep
-                  ? "Al guardar regresarás automáticamente a tu precio"
+                  ? renderedModal === "shopping"
+                    ? "Al guardar regresarás a tu lista de compras"
+                    : "Al guardar regresarás automáticamente a tu precio"
                   : meta.subtitle}
               </p>
             </div>
@@ -531,6 +573,7 @@ export function QuickActionModals({
               });
               setIngId(created.id);
               setPkgUnit(created.baseUnit);
+              setShopUnit(created.baseUnit);
               setNestIngName("");
               setNestedStep(null);
             }}
@@ -596,6 +639,194 @@ export function QuickActionModals({
               </button>
               <button type="submit" className={ctaClass}>
                 Guardar y usar
+              </button>
+            </div>
+          </form>
+        ) : renderedModal === "shopping" ? (
+          /* ================= MODAL 0: AGREGAR A LISTA DE COMPRAS ================= */
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!activeSeason || !ingId || parsedShopQty <= 0) return;
+              addShoppingItem({
+                seasonId: activeSeason.id,
+                ingredientId: ingId,
+                supplierId: supId || undefined,
+                quantity: parsedShopQty,
+                unit: shopUnit,
+                notes: shopNote.trim(),
+              });
+              finishQuickSave("Agregado a tu lista de compras");
+            }}
+            className="flex-1 min-h-0 flex flex-col overflow-hidden"
+          >
+            <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3.5">
+              {/* Card 1: Insumo + Nested Nuevo Insumo */}
+              <div className={cardClass}>
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 inline-flex items-center gap-1">
+                      <Package className="h-3 w-3 text-indigo-600" />
+                      Insumo del inventario
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNestIngName("");
+                        setNestedStep("new_ingredient");
+                      }}
+                      className="cursor-pointer px-2 py-0.5 -mr-1.5 rounded-md text-[11px] font-semibold text-indigo-600 hover:bg-indigo-50 active:scale-95 inline-flex items-center gap-0.5 transition-all duration-150"
+                    >
+                      <Plus className="h-3 w-3" />
+                      Nuevo insumo
+                    </button>
+                  </div>
+                  <select
+                    value={ingId}
+                    required
+                    onChange={(e) => {
+                      const id = e.target.value;
+                      setIngId(id);
+                      const ing = ingredients.find((x) => x.id === id);
+                      if (ing) {
+                        setShopUnit(ing.baseUnit);
+                        setSupId(ing.preferredSupplierId ?? "");
+                      }
+                    }}
+                    className={`${inputClass} cursor-pointer`}
+                  >
+                    {ingredients.length === 0 && (
+                      <option value="">
+                        Crea un insumo con &quot;+ Nuevo insumo&quot;
+                      </option>
+                    )}
+                    {ingredients.map((i) => (
+                      <option key={i.id} value={i.id}>
+                        {i.name} · En stock: {i.stockQuantity ?? 0} {i.baseUnit}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Quantity Stepper & Unit */}
+                <div className="grid grid-cols-12 gap-2.5">
+                  <div className="col-span-7">
+                    <label className={labelClass}>Cantidad por comprar</label>
+                    <div className="inline-flex items-center w-full rounded-lg border border-slate-200 bg-slate-50/80 h-9 overflow-hidden">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const cur = parseFloat(shopQty) || 0;
+                          const next = Math.max(0.5, Number((cur - 0.5).toFixed(2)));
+                          setShopQty(String(next));
+                        }}
+                        className="cursor-pointer h-9 w-9 flex items-center justify-center text-slate-500 hover:bg-slate-200/60 hover:text-slate-900 active:scale-90 transition-all duration-150 shrink-0"
+                      >
+                        <Minus className="h-3.5 w-3.5" />
+                      </button>
+                      <input
+                        type="number"
+                        step="any"
+                        min="0.01"
+                        required
+                        value={shopQty}
+                        onChange={(e) => setShopQty(e.target.value)}
+                        className="w-full h-9 bg-transparent text-center text-sm font-semibold text-slate-900 tabular-nums focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const cur = parseFloat(shopQty) || 0;
+                          const next = Number((cur + 0.5).toFixed(2));
+                          setShopQty(String(next));
+                        }}
+                        className="cursor-pointer h-9 w-9 flex items-center justify-center text-slate-500 hover:bg-slate-200/60 hover:text-slate-900 active:scale-90 transition-all duration-150 shrink-0"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                  <div className="col-span-5">
+                    <label className={labelClass}>Unidad</label>
+                    <select
+                      value={shopUnit}
+                      onChange={(e) => setShopUnit(e.target.value as BaseUnit)}
+                      className={`${inputClass} cursor-pointer`}
+                    >
+                      {BASE_UNITS.map((u) => (
+                        <option key={u.value} value={u.value}>
+                          {u.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              {/* Card 2: Proveedor + Nested Nuevo Proveedor */}
+              <div className={cardClass}>
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 inline-flex items-center gap-1">
+                      <Store className="h-3 w-3 text-indigo-600" />
+                      ¿Con qué proveedor comprarlo?
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSupName("");
+                        setSupPhone("");
+                        setSupLoc("");
+                        setSupHours("");
+                        setNestedStep("new_supplier");
+                      }}
+                      className="cursor-pointer px-2 py-0.5 -mr-1.5 rounded-md text-[11px] font-semibold text-indigo-600 hover:bg-indigo-50 active:scale-95 inline-flex items-center gap-0.5 transition-all duration-150"
+                    >
+                      <Plus className="h-3 w-3" />
+                      Nuevo proveedor
+                    </button>
+                  </div>
+                  <select
+                    value={supId}
+                    onChange={(e) => setSupId(e.target.value)}
+                    className={`${inputClass} cursor-pointer`}
+                  >
+                    <option value="">Cualquier proveedor / Sin asignar</option>
+                    {suppliers.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* Nota rápida */}
+              <div className="relative">
+                <StickyNote className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  placeholder="Nota (ej. pedir limpio, marca preferida)..."
+                  value={shopNote}
+                  onChange={(e) => setShopNote(e.target.value)}
+                  className={`${inputClass} pl-8`}
+                />
+              </div>
+            </div>
+
+            <div className={footerClass}>
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  Costo estimado
+                </p>
+                <p className="text-xl font-bold text-slate-900 tabular-nums leading-tight">
+                  {previewShoppingCost > 0
+                    ? formatMXN(previewShoppingCost)
+                    : "Sin precio base"}
+                </p>
+              </div>
+              <button type="submit" className={ctaClass}>
+                Agregar a lista
               </button>
             </div>
           </form>
