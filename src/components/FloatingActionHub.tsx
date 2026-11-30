@@ -207,13 +207,13 @@ export function FloatingActionHub() {
       >
         {/* ================= ADD MENU: Floating White Pills (2 Cols by Area) + Contextual Vertical Stack ================= */}
         <div
-          className={`mb-4 flex flex-col items-end lg:items-center gap-4 pointer-events-none ${
+          className={`mb-4 w-[calc(100vw-2.5rem)] max-w-[480px] lg:w-[580px] xl:w-[640px] lg:max-w-[calc(100vw-19rem)] flex flex-col items-end lg:items-center gap-4 pointer-events-none ${
             filterOpen || activeModal !== null ? "hidden" : ""
           }`}
         >
           {/* 1. General Actions — Classic Floating White Pills in 2 Wide Columns Separated by Area */}
           {generalSections.length > 0 && (
-            <div className="w-[calc(100vw-2.5rem)] max-w-[480px] lg:w-[580px] xl:w-[640px] lg:max-w-[calc(100vw-19rem)] space-y-3.5">
+            <div className="w-full space-y-3.5">
               {generalSections.map((sec, sIdx) => {
                 const reverseSecIdx = generalSections.length - 1 - sIdx;
                 const baseDelay = menuOpen
@@ -276,8 +276,8 @@ export function FloatingActionHub() {
             </div>
           )}
 
-          {/* 2. Contextual Priority Actions — Vertical Stack Closest to the (+) Button */}
-          <div className="flex flex-col items-end lg:items-center gap-2">
+          {/* 2. Contextual Priority Actions — Vertical Stack in Black with Exact Same Dimensions & Aesthetic */}
+          <div className="w-full flex flex-col items-end lg:items-center gap-2.5">
             {contextualActions.map((action, idx) => {
               const Icon = action.icon;
               const reverseIdx = contextualActions.length - 1 - idx;
@@ -292,17 +292,19 @@ export function FloatingActionHub() {
                     setActiveModal(action.id);
                   }}
                   style={{ transitionDelay: `${delayMs}ms` }}
-                  className={`cursor-pointer group flex items-center gap-2.5 pl-4 pr-2.5 h-11 sm:h-12 rounded-full bg-slate-900 text-white border border-slate-800 shadow-lg shadow-slate-900/25 hover:bg-slate-800 hover:-translate-y-0.5 active:scale-95 transition-all duration-250 ease-out ${
+                  className={`cursor-pointer group w-[calc(50%-0.3125rem)] flex items-center justify-between gap-2 pl-4 pr-2.5 h-11 sm:h-12 rounded-full bg-slate-900 text-white border border-slate-800 shadow-lg shadow-slate-900/25 hover:bg-slate-800 hover:border-slate-700 hover:-translate-y-0.5 hover:shadow-xl active:scale-95 transition-all duration-250 ease-out ${
                     menuOpen && !dockHidden
                       ? "opacity-100 translate-y-0 scale-100 pointer-events-auto"
                       : "opacity-0 translate-y-4 scale-95 pointer-events-none"
                   }`}
                 >
-                  <span className="h-1.5 w-1.5 rounded-full bg-indigo-400 shrink-0" />
-                  <span className="text-xs sm:text-[13px] font-medium whitespace-nowrap">
-                    {action.label}
+                  <span className="flex items-center gap-2 min-w-0">
+                    <span className="h-1.5 w-1.5 rounded-full bg-indigo-400 shrink-0" />
+                    <span className="text-xs sm:text-[13px] font-medium text-white truncate">
+                      {action.label}
+                    </span>
                   </span>
-                  <span className="h-7 w-7 sm:h-8 sm:w-8 rounded-full bg-white/15 text-indigo-300 flex items-center justify-center shrink-0">
+                  <span className="h-7 w-7 sm:h-8 sm:w-8 rounded-full bg-white/15 text-indigo-300 group-hover:bg-indigo-500/30 group-hover:text-indigo-200 flex items-center justify-center shrink-0 transition-colors">
                     <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                   </span>
                 </button>
