@@ -31,7 +31,6 @@ type FabActionId = "order" | "recipe" | QuickModalKind;
 interface FabActionDef {
   id: FabActionId;
   label: string;
-  shortLabel: string;
   icon: React.ComponentType<{ className?: string }>;
   area: "operacion" | "catalogo" | "gestion";
 }
@@ -40,70 +39,60 @@ const ALL_ACTIONS: Record<FabActionId, FabActionDef> = {
   order: {
     id: "order",
     label: "Nuevo pedido",
-    shortLabel: "Pedido",
     icon: ShoppingBag,
     area: "operacion",
   },
   shopping: {
     id: "shopping",
     label: "Agregar a compras",
-    shortLabel: "Por comprar",
     icon: ShoppingCart,
     area: "operacion",
   },
   payment: {
     id: "payment",
     label: "Registrar pago",
-    shortLabel: "Pago",
     icon: CreditCard,
     area: "operacion",
   },
   client: {
     id: "client",
     label: "Nuevo cliente",
-    shortLabel: "Cliente",
     icon: Users,
     area: "operacion",
   },
   price: {
     id: "price",
     label: "Registrar precio",
-    shortLabel: "Precio",
     icon: TrendingUp,
     area: "catalogo",
   },
   stock: {
     id: "stock",
     label: "Actualizar inventario",
-    shortLabel: "Inventario",
     icon: PackageCheck,
     area: "catalogo",
   },
   recipe: {
     id: "recipe",
     label: "Nueva receta",
-    shortLabel: "Receta",
     icon: ChefHat,
     area: "catalogo",
   },
   supplier: {
     id: "supplier",
     label: "Nuevo proveedor",
-    shortLabel: "Proveedor",
     icon: Store,
     area: "catalogo",
   },
   expense: {
     id: "expense",
     label: "Gasto / ingreso",
-    shortLabel: "Gasto / Ing.",
     icon: Wallet,
     area: "gestion",
   },
   note: {
     id: "note",
     label: "Nota rápida",
-    shortLabel: "Nota",
     icon: BookOpen,
     area: "gestion",
   },
@@ -199,7 +188,7 @@ export function FloatingActionHub() {
       <div
         onClick={() => setOpenMenu("none")}
         aria-hidden={!anyOverlayOpen}
-        className={`fixed inset-0 z-40 backdrop-blur-md bg-slate-950/30 ${
+        className={`fixed inset-0 z-40 backdrop-blur-md bg-slate-950/35 ${
           activeModal !== null
             ? "opacity-0 pointer-events-none transition-none"
             : anyOverlayOpen
@@ -216,59 +205,74 @@ export function FloatingActionHub() {
             : "opacity-100 scale-100 translate-y-0 transition-all duration-300 ease-out"
         }`}
       >
-        {/* ================= ADD MENU: 2-Col Categorized Panel + Contextual Vertical Stack ================= */}
+        {/* ================= ADD MENU: Floating White Pills (2 Cols by Area) + Contextual Vertical Stack ================= */}
         <div
-          className={`mb-4 flex flex-col items-end lg:items-center gap-3 ${
-            menuOpen && !dockHidden
-              ? "pointer-events-auto"
-              : "pointer-events-none"
-          } ${filterOpen || activeModal !== null ? "hidden" : ""}`}
+          className={`mb-4 flex flex-col items-end lg:items-center gap-4 pointer-events-none ${
+            filterOpen || activeModal !== null ? "hidden" : ""
+          }`}
         >
-          {/* 1. General Actions in 2 Columns Grouped by Area */}
+          {/* 1. General Actions — Classic Floating White Pills in 2 Wide Columns Separated by Area */}
           {generalSections.length > 0 && (
-            <div
-              style={{ transitionDelay: menuOpen ? "45ms" : "0ms" }}
-              className={`w-[300px] sm:w-[348px] rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200/90 shadow-2xl p-3.5 space-y-3 transition-all duration-300 ease-out origin-bottom-right lg:origin-bottom ${
-                menuOpen
-                  ? "opacity-100 translate-y-0 scale-100"
-                  : "opacity-0 translate-y-4 scale-95"
-              }`}
-            >
-              {generalSections.map((sec, sIdx) => (
-                <div
-                  key={sec.id}
-                  className={
-                    sIdx > 0 ? "pt-2.5 border-t border-slate-100" : ""
-                  }
-                >
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 px-1 mb-1.5">
-                    {sec.title}
-                  </p>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {sec.actions.map((action) => {
-                      const Icon = action.icon;
-                      return (
-                        <button
-                          key={action.id}
-                          type="button"
-                          onClick={() => {
-                            setOpenMenu("none");
-                            setActiveModal(action.id);
-                          }}
-                          className="cursor-pointer group flex items-center gap-2 px-2.5 h-10 rounded-xl bg-slate-50/90 border border-slate-200/70 hover:bg-white hover:border-slate-300 hover:shadow-xs active:scale-[0.96] transition-all duration-150 text-left"
-                        >
-                          <span className="h-6 w-6 rounded-lg bg-white border border-slate-200/80 text-slate-600 group-hover:text-indigo-600 group-hover:border-indigo-200 flex items-center justify-center shrink-0 transition-colors">
-                            <Icon className="h-3.5 w-3.5" />
-                          </span>
-                          <span className="text-xs font-medium text-slate-800 truncate">
-                            {action.shortLabel}
-                          </span>
-                        </button>
-                      );
-                    })}
+            <div className="w-[calc(100vw-2.5rem)] max-w-[480px] lg:w-[580px] xl:w-[640px] lg:max-w-[calc(100vw-19rem)] space-y-3.5">
+              {generalSections.map((sec, sIdx) => {
+                const reverseSecIdx = generalSections.length - 1 - sIdx;
+                const baseDelay = menuOpen
+                  ? 50 + reverseSecIdx * 35
+                  : sIdx * 18;
+
+                return (
+                  <div key={sec.id} className="space-y-2">
+                    {/* Floating Area Label */}
+                    <div
+                      style={{ transitionDelay: `${baseDelay}ms` }}
+                      className={`flex items-center gap-2.5 px-2 transition-all duration-250 ease-out ${
+                        menuOpen
+                          ? "opacity-100 translate-y-0"
+                          : "opacity-0 translate-y-3"
+                      }`}
+                    >
+                      <span className="text-[11px] font-semibold uppercase tracking-wider text-white/95 drop-shadow-[0_1px_3px_rgba(15,23,42,0.7)] whitespace-nowrap">
+                        {sec.title}
+                      </span>
+                      <span className="h-px flex-1 bg-white/30 rounded-full" />
+                    </div>
+
+                    {/* 2-Column Floating White Pills */}
+                    <div className="grid grid-cols-2 gap-2.5">
+                      {sec.actions.map((action, aIdx) => {
+                        const Icon = action.icon;
+                        const itemDelay = menuOpen
+                          ? baseDelay + aIdx * 18
+                          : sIdx * 12;
+
+                        return (
+                          <button
+                            key={action.id}
+                            type="button"
+                            onClick={() => {
+                              setOpenMenu("none");
+                              setActiveModal(action.id);
+                            }}
+                            style={{ transitionDelay: `${itemDelay}ms` }}
+                            className={`cursor-pointer group w-full flex items-center justify-between gap-2 pl-4 pr-2.5 h-11 sm:h-12 rounded-full bg-white text-slate-800 border border-slate-200/90 shadow-lg shadow-slate-900/15 hover:bg-slate-50 hover:border-slate-300 hover:-translate-y-0.5 hover:shadow-xl active:scale-95 transition-all duration-250 ease-out ${
+                              menuOpen && !dockHidden
+                                ? "opacity-100 translate-y-0 scale-100 pointer-events-auto"
+                                : "opacity-0 translate-y-4 scale-95 pointer-events-none"
+                            }`}
+                          >
+                            <span className="text-xs sm:text-[13px] font-medium text-slate-800 truncate">
+                              {action.label}
+                            </span>
+                            <span className="h-7 w-7 sm:h-8 sm:w-8 rounded-full bg-slate-100 text-slate-600 group-hover:bg-indigo-50 group-hover:text-indigo-600 flex items-center justify-center shrink-0 transition-colors">
+                              <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
 
@@ -277,7 +281,7 @@ export function FloatingActionHub() {
             {contextualActions.map((action, idx) => {
               const Icon = action.icon;
               const reverseIdx = contextualActions.length - 1 - idx;
-              const delayMs = menuOpen ? reverseIdx * 30 : idx * 15;
+              const delayMs = menuOpen ? reverseIdx * 28 : idx * 14;
 
               return (
                 <button
@@ -288,18 +292,18 @@ export function FloatingActionHub() {
                     setActiveModal(action.id);
                   }}
                   style={{ transitionDelay: `${delayMs}ms` }}
-                  className={`cursor-pointer group flex items-center gap-2.5 pl-4 pr-3 h-11 rounded-full bg-slate-900 text-white border border-slate-800 shadow-lg shadow-slate-900/25 hover:bg-slate-800 hover:-translate-y-0.5 active:scale-95 transition-all duration-250 ease-out ${
-                    menuOpen
-                      ? "opacity-100 translate-y-0 scale-100"
-                      : "opacity-0 translate-y-4 scale-95"
+                  className={`cursor-pointer group flex items-center gap-2.5 pl-4 pr-2.5 h-11 sm:h-12 rounded-full bg-slate-900 text-white border border-slate-800 shadow-lg shadow-slate-900/25 hover:bg-slate-800 hover:-translate-y-0.5 active:scale-95 transition-all duration-250 ease-out ${
+                    menuOpen && !dockHidden
+                      ? "opacity-100 translate-y-0 scale-100 pointer-events-auto"
+                      : "opacity-0 translate-y-4 scale-95 pointer-events-none"
                   }`}
                 >
                   <span className="h-1.5 w-1.5 rounded-full bg-indigo-400 shrink-0" />
-                  <span className="text-xs font-medium whitespace-nowrap">
+                  <span className="text-xs sm:text-[13px] font-medium whitespace-nowrap">
                     {action.label}
                   </span>
-                  <span className="h-7 w-7 rounded-full bg-white/15 text-indigo-300 flex items-center justify-center shrink-0">
-                    <Icon className="h-3.5 w-3.5" />
+                  <span className="h-7 w-7 sm:h-8 sm:w-8 rounded-full bg-white/15 text-indigo-300 flex items-center justify-center shrink-0">
+                    <Icon className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                   </span>
                 </button>
               );
