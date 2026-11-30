@@ -103,32 +103,34 @@ export function FloatingActionHub() {
 
   return (
     <>
-      {/* Full-Screen Frosted Blur Backdrop (constant backdrop-blur-md + opacity fade = zero Safari flicker!) */}
+      {/* Full-Screen Frosted Blur Backdrop (instant handoff when a modal opens to avoid double-blur) */}
       <div
         onClick={() => setOpenMenu("none")}
         aria-hidden={!anyOverlayOpen}
-        className={`fixed inset-0 z-40 backdrop-blur-md bg-slate-950/30 transition-opacity duration-250 ease-out ${
-          anyOverlayOpen
-            ? "opacity-100 pointer-events-auto"
-            : "opacity-0 pointer-events-none"
+        className={`fixed inset-0 z-40 backdrop-blur-md bg-slate-950/30 ${
+          activeModal !== null
+            ? "opacity-0 pointer-events-none transition-none"
+            : anyOverlayOpen
+            ? "opacity-100 pointer-events-auto transition-opacity duration-250 ease-out"
+            : "opacity-0 pointer-events-none transition-opacity duration-250 ease-out"
         }`}
       />
 
       {/* Persistent Floating Dock (+ Button & Contextual White Filter Button) */}
       <div
-        className={`fixed bottom-20 right-5 lg:bottom-7 lg:right-auto lg:left-[calc(50%+8rem)] lg:-translate-x-1/2 z-50 flex flex-col items-end lg:items-center pointer-events-none transition-all duration-300 ease-out ${
+        className={`fixed bottom-20 right-5 lg:bottom-7 lg:right-auto lg:left-[calc(50%+8rem)] lg:-translate-x-1/2 z-[45] flex flex-col items-end lg:items-center pointer-events-none ${
           dockHidden
-            ? "opacity-0 scale-90 translate-y-3"
-            : "opacity-100 scale-100 translate-y-0"
+            ? "opacity-0 scale-90 translate-y-2 transition-all duration-150 ease-out"
+            : "opacity-100 scale-100 translate-y-0 transition-all duration-300 ease-out"
         }`}
       >
-        {/* Speed Dial Items (Add Mode) */}
+        {/* Speed Dial Items (Add Mode — instant hide when handing off to a modal so items never ghost behind it!) */}
         <div
-          className={`mb-4 flex flex-col items-end lg:items-center gap-2.5 transition-all duration-300 ${
+          className={`mb-4 flex flex-col items-end lg:items-center gap-2.5 ${
             menuOpen && !dockHidden
               ? "pointer-events-auto"
               : "pointer-events-none"
-          } ${filterOpen ? "hidden" : ""}`}
+          } ${filterOpen || activeModal !== null ? "hidden" : ""}`}
         >
           {orderedActions.map((action, idx) => {
             const Icon = action.icon;

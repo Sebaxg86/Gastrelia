@@ -148,10 +148,15 @@ export function OrderFormModal({
     } else if (!isOpen && wasOpenRef.current) {
       wasOpenRef.current = false;
       setPhase("closing");
-      const timer = setTimeout(() => setPhase("closed"), 190);
-      return () => clearTimeout(timer);
     }
   }, [isOpen, editing, clients, packages, activeSeason]);
+
+  // Dedicated exit timer (never cancelled by unrelated store updates!)
+  useEffect(() => {
+    if (phase !== "closing") return;
+    const timer = setTimeout(() => setPhase("closed"), 250);
+    return () => clearTimeout(timer);
+  }, [phase]);
 
   useEffect(() => {
     if (phase !== "open") return;

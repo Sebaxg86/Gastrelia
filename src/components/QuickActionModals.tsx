@@ -257,14 +257,19 @@ export function QuickActionModals({
     } else if (!activeModal && prevModalRef.current) {
       prevModalRef.current = null;
       setIsClosing(true);
-      const timer = setTimeout(() => {
-        setRenderedModal(null);
-        setNestedStep(null);
-        setIsClosing(false);
-      }, 190);
-      return () => clearTimeout(timer);
     }
   }, [activeModal, ingredients, pendingOrders]);
+
+  // Dedicated exit timer so store changes can never cancel unmount
+  useEffect(() => {
+    if (!isClosing) return;
+    const timer = setTimeout(() => {
+      setRenderedModal(null);
+      setNestedStep(null);
+      setIsClosing(false);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [isClosing]);
 
   const selectedIngredient = useMemo(
     () => ingredients.find((i) => i.id === ingId),
@@ -408,7 +413,7 @@ export function QuickActionModals({
                 setSupLoc("");
                 setNestedStep(null);
               }}
-              className="space-y-4 animate-tab-enter"
+              className="space-y-4"
             >
               <div>
                 <label className={labelClass}>Nombre del proveedor</label>
@@ -501,7 +506,7 @@ export function QuickActionModals({
                 setNestIngName("");
                 setNestedStep(null);
               }}
-              className="space-y-4 animate-tab-enter"
+              className="space-y-4"
             >
               <div>
                 <label className={labelClass}>Nombre del insumo</label>
@@ -587,7 +592,7 @@ export function QuickActionModals({
                 });
                 finishQuickSave("Precio guardado en el historial");
               }}
-              className="space-y-4 animate-tab-enter"
+              className="space-y-4"
             >
               {/* Big Focused Price Input */}
               <div className="rounded-2xl bg-slate-50 border border-slate-200/80 p-3.5 text-center">
@@ -774,7 +779,7 @@ export function QuickActionModals({
                 else setIngredientStock(ingId, q);
                 finishQuickSave("Inventario actualizado");
               }}
-              className="space-y-4 animate-tab-enter"
+              className="space-y-4"
             >
               <div>
                 <label className={labelClass}>Insumo</label>
@@ -875,7 +880,7 @@ export function QuickActionModals({
                 });
                 finishQuickSave("Movimiento registrado");
               }}
-              className="space-y-4 animate-tab-enter"
+              className="space-y-4"
             >
               <div className="grid grid-cols-2 gap-2">
                 <button
@@ -1010,7 +1015,7 @@ export function QuickActionModals({
                   });
                   finishQuickSave("Pago registrado");
                 }}
-                className="space-y-4 animate-tab-enter"
+                className="space-y-4"
               >
                 <div>
                   <label className={labelClass}>Pedido con saldo</label>
@@ -1111,7 +1116,7 @@ export function QuickActionModals({
                 });
                 finishQuickSave("Cliente guardado");
               }}
-              className="space-y-4 animate-tab-enter"
+              className="space-y-4"
             >
               <div>
                 <label className={labelClass}>Nombre o Familia</label>
@@ -1172,7 +1177,7 @@ export function QuickActionModals({
                 });
                 finishQuickSave("Proveedor guardado");
               }}
-              className="space-y-4 animate-tab-enter"
+              className="space-y-4"
             >
               <div>
                 <label className={labelClass}>Nombre del local</label>
@@ -1252,7 +1257,7 @@ export function QuickActionModals({
                 });
                 finishQuickSave("Nota guardada en cuaderno");
               }}
-              className="space-y-4 animate-tab-enter"
+              className="space-y-4"
             >
               <div>
                 <label className={labelClass}>Título</label>
