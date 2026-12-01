@@ -26,6 +26,7 @@ import { OrderFormModal } from "@/components/OrderFormModal";
 import { RecipeFormModal } from "@/components/RecipeFormModal";
 import { PackageFormModal } from "@/components/PackageFormModal";
 import { SupplierFormModal } from "@/components/SupplierFormModal";
+import { NoteFormModal } from "@/components/NoteFormModal";
 import {
   QuickActionModals,
   type QuickModalKind,
@@ -254,7 +255,8 @@ export function FloatingActionHub() {
     activeModal !== "order" &&
     activeModal !== "recipe" &&
     activeModal !== "package" &&
-    activeModal !== "supplier"
+    activeModal !== "supplier" &&
+    activeModal !== "note"
       ? activeModal
       : null;
 
@@ -563,6 +565,10 @@ export function FloatingActionHub() {
       />
       <SupplierFormModal
         isOpen={activeModal === "supplier"}
+        onClose={() => setActiveModal(null)}
+      />
+      <NoteFormModal
+        isOpen={activeModal === "note"}
         onClose={() => setActiveModal(null)}
       />
       <QuickActionModals
