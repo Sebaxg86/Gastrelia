@@ -13,9 +13,6 @@ import {
   Truck,
   Store,
   ArrowRight,
-  Layers,
-  X,
-  UtensilsCrossed,
 } from "lucide-react";
 import { useGastrelia } from "@/lib/store";
 import { useFloatingFilter } from "@/lib/floating-filter";
@@ -71,7 +68,6 @@ export default function CocinaPage() {
     packages,
     recipes,
     ingredients,
-    getKitchenProductionForSeason,
     sendOrderToKitchen,
     removeOrderFromKitchen,
     moveKitchenOrder,
@@ -84,10 +80,8 @@ export default function CocinaPage() {
   const [stageFilter, setStageFilter] = useState<string>("all");
   const [pendingFilter, setPendingFilter] = useState<string>("all");
 
-  // Focus Mode & Batches Modal
+  // Focus Mode Modal
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
-  const [batchesOpen, setBatchesOpen] = useState(false);
-  const [batchesClosing, setBatchesClosing] = useState(false);
 
   // Mise-en-place ingredients & steps checked during session
   const [checkedIngKeys, setCheckedIngKeys] = useState<Set<string>>(
@@ -132,35 +126,11 @@ export default function CocinaPage() {
     return () => setFilterConfig(null);
   }, [view, stageFilter, pendingFilter, setFilterConfig]);
 
-  // Hide floating dock whenever Focus Mode or Batches modal is open
+  // Hide floating dock whenever Focus Mode is open
   useEffect(() => {
-    setHideDock(selectedOrderId !== null || batchesOpen);
+    setHideDock(selectedOrderId !== null);
     return () => setHideDock(false);
-  }, [selectedOrderId, batchesOpen, setHideDock]);
-
-  // Batches modal close animation
-  const closeBatchesModal = () => {
-    if (!batchesOpen || batchesClosing) return;
-    setBatchesClosing(true);
-  };
-
-  useEffect(() => {
-    if (!batchesClosing) return;
-    const t = setTimeout(() => {
-      setBatchesOpen(false);
-      setBatchesClosing(false);
-    }, 240);
-    return () => clearTimeout(t);
-  }, [batchesClosing]);
-
-  useEffect(() => {
-    if (!batchesOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setBatchesClosing(true);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [batchesOpen]);
+  }, [selectedOrderId, setHideDock]);
 
   const showToast = (message: string, showGoToKitchen = false) => {
     if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
@@ -247,11 +217,6 @@ export default function CocinaPage() {
     }
     return allPendingOrders;
   }, [allPendingOrders, pendingFilter]);
-
-  const batches = useMemo(() => {
-    if (!activeSeason) return [];
-    return getKitchenProductionForSeason(activeSeason.id, false);
-  }, [activeSeason, getKitchenProductionForSeason]);
 
   const blocksByOrderId = useMemo(() => {
     const map = new Map<string, ResolvedKitchenRecipeBlock[]>();
@@ -669,17 +634,6 @@ export default function CocinaPage() {
         <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900">
           Cocina
         </h1>
-        <button
-          type="button"
-          onClick={() => {
-            setBatchesClosing(false);
-            setBatchesOpen(true);
-          }}
-          className="cursor-pointer h-9 px-3.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-300 hover:text-slate-900 active:scale-95 inline-flex items-center gap-1.5 transition-all"
-        >
-          <Layers className="h-3.5 w-3.5 text-indigo-600" />
-          Lotes ({batches.length})
-        </button>
       </div>
 
       {/* Full-Width Animated Segmented Selector: Cocina | Pedidos */}
@@ -1075,100 +1029,6 @@ export default function CocinaPage() {
         }}
         onClose={() => setSelectedOrderId(null)}
       />
-
-      {/* ================= SEPARATE DEDICATED BATCHES MODAL ================= */}
-      {batchesOpen && (
-        <div
-          onClick={closeBatchesModal}
-          className={`fixed inset-0 lg:pl-64 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 backdrop-blur-md bg-slate-950/35 ${
-            batchesClosing
-              ? "modal-backdrop-out pointer-events-none"
-              : "modal-backdrop-in pointer-events-auto"
-          }`}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className={`w-full sm:max-w-lg max-h-[82vh] rounded-t-3xl sm:rounded-2xl bg-white border border-slate-200/90 shadow-2xl overflow-hidden flex flex-col ${
-              batchesClosing ? "modal-card-out" : "modal-card-in"
-            }`}
-          >
-            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="h-9 w-9 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-100 flex items-center justify-center shrink-0">
-                  <UtensilsCrossed className="h-4 w-4" />
-                </div>
-                <div className="min-w-0">
-                  <h2 className="text-sm font-semibold text-slate-900">
-                    Totales a cocinar ({batches.length})
-                  </h2>
-                  <p className="text-[11px] text-slate-500 truncate">
-                    Suma acumulada de tus pedidos activos
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={closeBatchesModal}
-                className="cursor-pointer h-8 w-8 rounded-lg flex items-center justify-center text-slate-400 hover:bg-slate-100 hover:text-slate-900 active:scale-90 transition-all"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <div className="flex-1 overflow-y-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500 sticky top-0">
-                  <tr>
-                    <th className="py-2.5 px-5 font-semibold">Receta</th>
-                    <th className="py-2.5 px-3 font-semibold text-right">
-                      Lotes
-                    </th>
-                    <th className="py-2.5 px-3 font-semibold text-right">
-                      Rendimiento
-                    </th>
-                    <th className="py-2.5 px-5 font-semibold text-right">
-                      Tiempo
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {batches.map((b) => (
-                    <tr key={b.recipe.id} className="hover:bg-slate-50">
-                      <td className="py-3 px-5 font-medium text-slate-900">
-                        <span className="inline-flex items-center gap-1.5">
-                          {b.recipe.isSubrecipe && (
-                            <Layers className="h-3.5 w-3.5 text-indigo-600 shrink-0" />
-                          )}
-                          {b.recipe.name}
-                        </span>
-                      </td>
-                      <td className="py-3 px-3 text-right font-bold text-indigo-600 tabular-nums">
-                        {b.totalBatches}×
-                      </td>
-                      <td className="py-3 px-3 text-right font-semibold text-slate-900 tabular-nums">
-                        {b.totalYield} {b.recipe.yieldUnit}
-                      </td>
-                      <td className="py-3 px-5 text-right text-slate-500 tabular-nums">
-                        {b.recipe.prepMinutes + b.recipe.cookMinutes} min
-                      </td>
-                    </tr>
-                  ))}
-                  {batches.length === 0 && (
-                    <tr>
-                      <td
-                        colSpan={4}
-                        className="py-10 text-center text-slate-400"
-                      >
-                        Sin platillos pendientes por cocinar.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
