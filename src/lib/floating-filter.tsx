@@ -15,6 +15,23 @@ export interface FloatingFilterConfig {
   onChange: (value: string) => void;
 }
 
+export interface QuickModalRequest {
+  kind:
+    | "order"
+    | "recipe"
+    | "shopping"
+    | "ingredient"
+    | "comparison"
+    | "price"
+    | "stock"
+    | "expense"
+    | "payment"
+    | "client"
+    | "supplier"
+    | "note";
+  ingredientId?: string;
+}
+
 interface FloatingFilterContextValue {
   filterConfig: FloatingFilterConfig | null;
   setFilterConfig: (config: FloatingFilterConfig | null) => void;
@@ -22,6 +39,9 @@ interface FloatingFilterContextValue {
   setHideDock: (hidden: boolean) => void;
   fabContext: string | null;
   setFabContext: (ctx: string | null) => void;
+  quickModalRequest: QuickModalRequest | null;
+  requestQuickModal: (req: QuickModalRequest) => void;
+  clearQuickModalRequest: () => void;
 }
 
 const FloatingFilterContext = createContext<FloatingFilterContextValue>({
@@ -31,6 +51,9 @@ const FloatingFilterContext = createContext<FloatingFilterContextValue>({
   setHideDock: () => {},
   fabContext: null,
   setFabContext: () => {},
+  quickModalRequest: null,
+  requestQuickModal: () => {},
+  clearQuickModalRequest: () => {},
 });
 
 export function FloatingFilterProvider({
@@ -42,6 +65,8 @@ export function FloatingFilterProvider({
     useState<FloatingFilterConfig | null>(null);
   const [hideDock, setHideDockState] = useState(false);
   const [fabContext, setFabContextState] = useState<string | null>(null);
+  const [quickModalRequest, setQuickModalRequest] =
+    useState<QuickModalRequest | null>(null);
 
   const setFilterConfig = useCallback((config: FloatingFilterConfig | null) => {
     setFilterConfigState(config);
@@ -55,6 +80,14 @@ export function FloatingFilterProvider({
     setFabContextState(ctx);
   }, []);
 
+  const requestQuickModal = useCallback((req: QuickModalRequest) => {
+    setQuickModalRequest(req);
+  }, []);
+
+  const clearQuickModalRequest = useCallback(() => {
+    setQuickModalRequest(null);
+  }, []);
+
   return (
     <FloatingFilterContext.Provider
       value={{
@@ -64,6 +97,9 @@ export function FloatingFilterProvider({
         setHideDock,
         fabContext,
         setFabContext,
+        quickModalRequest,
+        requestQuickModal,
+        clearQuickModalRequest,
       }}
     >
       {children}

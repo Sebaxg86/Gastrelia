@@ -166,7 +166,13 @@ function getPrioritiesForPath(
 
 export function FloatingActionHub() {
   const pathname = usePathname();
-  const { filterConfig, hideDock, fabContext } = useFloatingFilter();
+  const {
+    filterConfig,
+    hideDock,
+    fabContext,
+    quickModalRequest,
+    clearQuickModalRequest,
+  } = useFloatingFilter();
 
   const [openMenu, setOpenMenu] = useState<"none" | "add" | "filter">("none");
   const menuOpen = openMenu === "add";
@@ -174,7 +180,18 @@ export function FloatingActionHub() {
   const anyOverlayOpen = openMenu !== "none";
 
   const [activeModal, setActiveModal] = useState<FabActionId | null>(null);
+  const [presetIngredientId, setPresetIngredientId] = useState<
+    string | undefined
+  >(undefined);
   const dockHidden = hideDock || activeModal !== null;
+
+  useEffect(() => {
+    if (!quickModalRequest) return;
+    setOpenMenu("none");
+    setPresetIngredientId(quickModalRequest.ingredientId);
+    setActiveModal(quickModalRequest.kind);
+    clearQuickModalRequest();
+  }, [quickModalRequest, clearQuickModalRequest]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -515,7 +532,11 @@ export function FloatingActionHub() {
       />
       <QuickActionModals
         activeModal={quickModalKind}
-        onClose={() => setActiveModal(null)}
+        presetIngredientId={presetIngredientId}
+        onClose={() => {
+          setActiveModal(null);
+          setPresetIngredientId(undefined);
+        }}
       />
     </>
   );

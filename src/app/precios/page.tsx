@@ -4,18 +4,22 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Search,
   Plus,
-  Minus,
   Trash2,
   X,
   ArrowLeft,
   TrendingUp,
   Package,
+  PackageCheck,
   Receipt,
   FileText,
   History,
   SlidersHorizontal,
   Scale,
   Check,
+  Store,
+  Phone,
+  MapPin,
+  ArrowRight,
 } from "lucide-react";
 import { useGastrelia } from "@/lib/store";
 import { useFloatingFilter } from "@/lib/floating-filter";
@@ -23,6 +27,7 @@ import { useConfirm } from "@/lib/confirm-dialog";
 import {
   BASE_UNITS,
   INGREDIENT_CATEGORIES,
+  SUPPLIER_CATEGORIES,
   calculateNormalizedUnitPrice,
   formatMXN,
   formatShortDate,
@@ -31,6 +36,7 @@ import {
   type Ingredient,
   type IngredientCategory,
   type PriceEntryType,
+  type SupplierCategory,
 } from "@/types/gastrelia";
 
 const CATEGORY_DOT_MAP: Record<IngredientCategory, string> = {
@@ -60,16 +66,17 @@ export default function PreciosPage() {
     prices,
     seasons,
     activeSeason,
+    addSupplier,
+    updateIngredient,
     deleteIngredient,
-    adjustIngredientStock,
-    setIngredientStock,
     addPriceEntry,
     deletePriceEntry,
     getIngredientPriceSummary,
     getIngredientPriceHistory,
   } = useGastrelia();
 
-  const { setFilterConfig, setHideDock, setFabContext } = useFloatingFilter();
+  const { setFilterConfig, setHideDock, setFabContext, requestQuickModal } =
+    useFloatingFilter();
   const confirm = useConfirm();
 
   const [tab, setTab] = useState<"insumos" | "comparativa">("insumos");
@@ -83,7 +90,15 @@ export default function PreciosPage() {
   const [detailClosing, setDetailClosing] = useState(false);
   const prevDetailIdRef = useRef<string | null>(null);
   const [detailTab, setDetailTab] = useState<"summary" | "history">("summary");
-  const [addingPrice, setAddingPrice] = useState(false);
+  const [modalView, setModalView] = useState<
+    "main" | "add_price" | "new_supplier_for_price" | "new_supplier_for_pref"
+  >("main");
+
+  // Nested New Supplier Form State
+  const [newSupName, setNewSupName] = useState("");
+  const [newSupCat, setNewSupCat] = useState<SupplierCategory>("mercado");
+  const [newSupPhone, setNewSupPhone] = useState("");
+  const [newSupLoc, setNewSupLoc] = useState("");
 
   // Nested Price Form State
   const [priceVal, setPriceVal] = useState("");
@@ -116,11 +131,11 @@ export default function PreciosPage() {
     return () => setFilterConfig(null);
   }, [categoryFilter, setFilterConfig]);
 
-  // Hide dock when detail modal is open
+  // Hide dock while detail modal is open or animating out
   useEffect(() => {
-    setHideDock(selectedId !== null);
+    setHideDock(renderedIng !== null);
     return () => setHideDock(false);
-  }, [selectedId, setHideDock]);
+  }, [renderedIng, setHideDock]);
 
   const liveSelectedIng = useMemo(
     () =>
@@ -131,7 +146,7 @@ export default function PreciosPage() {
   useEffect(() => {
     if (liveSelectedIng) {
       if (liveSelectedIng.id !== prevDetailIdRef.current) {
-        setAddingPrice(false);
+        setModalView("main");
       }
       prevDetailIdRef.current = liveSelectedIng.id;
       setRenderedIng(liveSelectedIng);
@@ -146,7 +161,7 @@ export default function PreciosPage() {
     if (!detailClosing) return;
     const t = setTimeout(() => {
       setRenderedIng(null);
-      setAddingPrice(false);
+      setModalView("main");
       setDetailClosing(false);
     }, 240);
     return () => clearTimeout(t);
@@ -209,15 +224,27 @@ export default function PreciosPage() {
       .map((ing) => {
         const supMap = matrix.get(ing.id);
         if (!supMap || supMap.size === 0) return null;
-        const vals = Array.from(supMap.values()).map((v) => v.unitPrice);
-        const minPrice = Math.min(...vals);
-        const maxPrice = Math.max(...vals);
+        let minPrice = Infinity;
+        let bestSupplierId = "";
+        let maxPrice = -Infinity;
+        for (const [sId, entry] of supMap.entries()) {
+          if (entry.unitPrice < minPrice) {
+            minPrice = entry.unitPrice;
+            bestSupplierId = sId;
+          }
+          if (entry.unitPrice > maxPrice) {
+            maxPrice = entry.unitPrice;
+          }
+        }
+        const bestSupplierName =
+          suppliers.find((s) => s.id === bestSupplierId)?.name ?? "";
         const savings =
-          vals.length > 1 ? Number((maxPrice - minPrice).toFixed(2)) : 0;
+          supMap.size > 1 ? Number((maxPrice - minPrice).toFixed(2)) : 0;
         return {
           ingredient: ing,
           supMap,
           minPrice,
+          bestSupplierName,
           savings,
           supplierCount: supMap.size,
         };
@@ -256,7 +283,43 @@ export default function PreciosPage() {
     setPriceDate(new Date().toISOString().slice(0, 10));
     setPriceVal("");
     setPriceNotes("");
-    setAddingPrice(true);
+    setModalView("add_price");
+  };
+
+  const openNestedNewSupplier = (target: "price" | "pref") => {
+    setNewSupName("");
+    setNewSupCat("mercado");
+    setNewSupPhone("");
+    setNewSupLoc("");
+    setModalView(
+      target === "price" ? "new_supplier_for_price" : "new_supplier_for_pref"
+    );
+  };
+
+  const handleSaveNestedSupplier = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newSupName.trim()) return;
+    const created = addSupplier({
+      name: newSupName.trim(),
+      category: newSupCat,
+      contactName: "",
+      phone: newSupPhone.trim(),
+      whatsapp: newSupPhone.replace(/\D/g, ""),
+      location: newSupLoc.trim(),
+      hours: "",
+      paymentMethods: "",
+      notes: "",
+      isFavorite: false,
+    });
+    if (modalView === "new_supplier_for_price") {
+      setPriceSupplierId(created.id);
+      setModalView("add_price");
+    } else {
+      if (renderedIng) {
+        updateIngredient(renderedIng.id, { preferredSupplierId: created.id });
+      }
+      setModalView("main");
+    }
   };
 
   const handleAddPrice = (e: React.FormEvent) => {
@@ -277,7 +340,7 @@ export default function PreciosPage() {
       recordedAt: priceDate,
       notes: priceNotes.trim(),
     });
-    setAddingPrice(false);
+    setModalView("main");
     setDetailTab("history");
   };
 
@@ -496,8 +559,11 @@ export default function PreciosPage() {
                 <table className="w-full text-left text-sm">
                   <thead className="bg-slate-50 border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500">
                     <tr>
-                      <th className="py-3 pl-5 pr-4 font-semibold sticky left-0 bg-slate-50 z-10 min-w-[170px] border-r border-slate-200/70">
+                      <th className="py-3 pl-5 pr-4 font-semibold sticky left-0 bg-slate-50 z-10 min-w-[165px] border-r border-slate-200/70">
                         Insumo
+                      </th>
+                      <th className="py-3 px-4 font-semibold text-right whitespace-nowrap bg-emerald-50/70 text-emerald-700 border-r border-emerald-200/60">
+                        Mejor precio
                       </th>
                       {comparisonData.activeSuppliers.map((sup) => (
                         <th
@@ -507,9 +573,6 @@ export default function PreciosPage() {
                           {sup.name}
                         </th>
                       ))}
-                      <th className="py-3 pl-4 pr-5 font-semibold text-right whitespace-nowrap">
-                        Mejor
-                      </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -527,6 +590,17 @@ export default function PreciosPage() {
                           </p>
                           <p className="text-xs text-slate-400 mt-0.5">
                             por {row.ingredient.baseUnit}
+                          </p>
+                        </td>
+
+                        {/* FIRST DATA COLUMN: Mejor Precio */}
+                        <td className="py-4 px-4 text-right tabular-nums whitespace-nowrap bg-emerald-50/45 border-r border-emerald-100/80">
+                          <p className="font-bold text-emerald-700 inline-flex items-center justify-end gap-1">
+                            <Check className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                            {formatMXN(row.minPrice)}
+                          </p>
+                          <p className="text-[11px] font-medium text-emerald-700/75 truncate max-w-[140px] ml-auto mt-0.5">
+                            {row.bestSupplierName}
                           </p>
                         </td>
 
@@ -557,20 +631,15 @@ export default function PreciosPage() {
                           return (
                             <td
                               key={sup.id}
-                              className={`py-4 px-4 text-right tabular-nums whitespace-nowrap ${
-                                isBest ? "bg-emerald-50/55" : ""
-                              }`}
+                              className="py-4 px-4 text-right tabular-nums whitespace-nowrap"
                             >
                               <span
-                                className={`inline-flex items-center justify-end gap-1 ${
+                                className={
                                   isBest
                                     ? "font-bold text-emerald-700"
                                     : "font-semibold text-slate-700"
-                                }`}
+                                }
                               >
-                                {isBest && (
-                                  <Check className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                                )}
                                 {formatMXN(entry.unitPrice)}
                               </span>
                               {diffPct > 0 && (
@@ -581,17 +650,6 @@ export default function PreciosPage() {
                             </td>
                           );
                         })}
-
-                        <td className="py-4 pl-4 pr-5 text-right tabular-nums whitespace-nowrap">
-                          <p className="font-bold text-emerald-600">
-                            {formatMXN(row.minPrice)}
-                          </p>
-                          {row.savings > 0 && (
-                            <p className="text-[11px] font-medium text-slate-400 mt-0.5">
-                              Ahorras {formatMXN(row.savings)}
-                            </p>
-                          )}
-                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -621,10 +679,16 @@ export default function PreciosPage() {
             {/* Pinned Modal Header */}
             <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0 bg-white">
               <div className="flex items-center gap-3 min-w-0">
-                {addingPrice ? (
+                {modalView !== "main" ? (
                   <button
                     type="button"
-                    onClick={() => setAddingPrice(false)}
+                    onClick={() =>
+                      setModalView(
+                        modalView === "new_supplier_for_price"
+                          ? "add_price"
+                          : "main"
+                      )
+                    }
                     className="cursor-pointer h-9 w-9 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 active:scale-90 flex items-center justify-center shrink-0 transition-all"
                     aria-label="Volver"
                   >
@@ -637,11 +701,20 @@ export default function PreciosPage() {
                 )}
                 <div className="min-w-0">
                   <h2 className="text-base sm:text-lg font-bold text-slate-900 truncate">
-                    {addingPrice ? "Registrar precio" : renderedIng.name}
+                    {modalView === "add_price"
+                      ? "Registrar precio"
+                      : modalView === "new_supplier_for_price" ||
+                        modalView === "new_supplier_for_pref"
+                      ? "Nuevo proveedor rápido"
+                      : renderedIng.name}
                   </h2>
                   <p className="text-xs text-slate-500 truncate">
-                    {addingPrice
+                    {modalView === "add_price"
                       ? renderedIng.name
+                      : modalView === "new_supplier_for_price"
+                      ? "Al guardar regresarás a tu precio"
+                      : modalView === "new_supplier_for_pref"
+                      ? "Al guardar quedará como proveedor preferido"
                       : `${getIngredientCategoryLabel(renderedIng.category)} · Unidad: ${renderedIng.baseUnit}`}
                   </p>
                 </div>
@@ -655,8 +728,96 @@ export default function PreciosPage() {
               </button>
             </div>
 
-            {addingPrice ? (
-              /* ---------- NESTED VIEW: ADD NEW PRICE ENTRY ---------- */
+            {modalView === "new_supplier_for_price" ||
+            modalView === "new_supplier_for_pref" ? (
+              /* ---------- NESTED SUBVIEW: CREATE SUPPLIER ON THE FLY ---------- */
+              <form
+                onSubmit={handleSaveNestedSupplier}
+                className="flex-1 min-h-0 flex flex-col overflow-hidden"
+              >
+                <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4 animate-tab-enter">
+                  <div>
+                    <label className={labelClass}>Nombre del proveedor</label>
+                    <input
+                      type="text"
+                      required
+                      autoFocus
+                      placeholder="Ej. Carnicería La Central"
+                      value={newSupName}
+                      onChange={(e) => setNewSupName(e.target.value)}
+                      className={inputClass}
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div>
+                      <label className={labelClass}>Categoría</label>
+                      <select
+                        value={newSupCat}
+                        onChange={(e) =>
+                          setNewSupCat(e.target.value as SupplierCategory)
+                        }
+                        className={`${inputClass} cursor-pointer`}
+                      >
+                        {SUPPLIER_CATEGORIES.map((c) => (
+                          <option key={c.value} value={c.value}>
+                            {c.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className={labelClass}>WhatsApp</label>
+                      <div className="relative">
+                        <Phone className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                        <input
+                          type="tel"
+                          placeholder="55 1234 5678"
+                          value={newSupPhone}
+                          onChange={(e) => setNewSupPhone(e.target.value)}
+                          className={`${inputClass} pl-9`}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                  <div>
+                    <label className={labelClass}>Ubicación / Puesto</label>
+                    <div className="relative">
+                      <MapPin className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        placeholder="Mercado, nave o dirección"
+                        value={newSupLoc}
+                        onChange={(e) => setNewSupLoc(e.target.value)}
+                        className={`${inputClass} pl-9`}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="px-5 py-4 border-t border-slate-100 bg-slate-50/80 flex items-center justify-between gap-3 shrink-0 pb-safe">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setModalView(
+                        modalView === "new_supplier_for_price"
+                          ? "add_price"
+                          : "main"
+                      )
+                    }
+                    className="cursor-pointer h-11 px-4 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-600 hover:bg-slate-100 active:scale-95 transition-all"
+                  >
+                    ← Volver
+                  </button>
+                  <button
+                    type="submit"
+                    className="cursor-pointer flex-1 sm:flex-none h-11 px-6 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 hover:shadow-md active:scale-[0.97] transition-all shadow-sm"
+                  >
+                    Guardar y usar
+                  </button>
+                </div>
+              </form>
+            ) : modalView === "add_price" ? (
+              /* ---------- NESTED VIEW: ADD NEW PRICE ENTRY (WITH + NUEVO PROVEEDOR) ---------- */
               <form
                 onSubmit={handleAddPrice}
                 className="flex-1 min-h-0 flex flex-col overflow-hidden"
@@ -732,22 +893,37 @@ export default function PreciosPage() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <div>
-                      <label className={labelClass}>Proveedor</label>
-                      <select
-                        value={priceSupplierId}
-                        onChange={(e) => setPriceSupplierId(e.target.value)}
-                        className={`${inputClass} cursor-pointer`}
+                  {/* Proveedor with + Nuevo proveedor on the fly! */}
+                  <div>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <span className="text-xs font-semibold text-slate-600 inline-flex items-center gap-1.5">
+                        <Store className="h-3.5 w-3.5 text-indigo-600" />
+                        Proveedor
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => openNestedNewSupplier("price")}
+                        className="cursor-pointer px-2 py-0.5 -mr-1.5 rounded-md text-xs font-semibold text-indigo-600 hover:bg-indigo-50 active:scale-95 inline-flex items-center gap-0.5 transition-all"
                       >
-                        <option value="">Sin proveedor</option>
-                        {suppliers.map((s) => (
-                          <option key={s.id} value={s.id}>
-                            {s.name}
-                          </option>
-                        ))}
-                      </select>
+                        <Plus className="h-3.5 w-3.5" />
+                        Nuevo proveedor
+                      </button>
                     </div>
+                    <select
+                      value={priceSupplierId}
+                      onChange={(e) => setPriceSupplierId(e.target.value)}
+                      className={`${inputClass} cursor-pointer`}
+                    >
+                      <option value="">Sin proveedor</option>
+                      {suppliers.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5">
                     <div>
                       <label className={labelClass}>Fecha</label>
                       <input
@@ -757,9 +933,6 @@ export default function PreciosPage() {
                         className={inputClass}
                       />
                     </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2.5">
                     <div>
                       <label className={labelClass}>Temporada</label>
                       <select
@@ -774,16 +947,17 @@ export default function PreciosPage() {
                         ))}
                       </select>
                     </div>
-                    <div>
-                      <label className={labelClass}>Nota</label>
-                      <input
-                        type="text"
-                        placeholder="Opcional"
-                        value={priceNotes}
-                        onChange={(e) => setPriceNotes(e.target.value)}
-                        className={inputClass}
-                      />
-                    </div>
+                  </div>
+
+                  <div>
+                    <label className={labelClass}>Nota (opcional)</label>
+                    <input
+                      type="text"
+                      placeholder="Ej. caja de 5 kg, mayoreo"
+                      value={priceNotes}
+                      onChange={(e) => setPriceNotes(e.target.value)}
+                      className={inputClass}
+                    />
                   </div>
                 </div>
 
@@ -879,63 +1053,72 @@ export default function PreciosPage() {
                         </div>
                       </div>
 
+                      {/* Inventario Actual -> Button to open Actualizar Inventario modal */}
                       <div className="rounded-2xl bg-slate-50/90 border border-slate-200/80 p-4 flex items-center justify-between gap-3">
                         <div>
-                          <p className="text-sm font-semibold text-slate-900">
+                          <p className="text-xs font-medium text-slate-500">
                             Inventario actual
                           </p>
-                          <p className="text-xs text-slate-500">
-                            Existencias en {renderedIng.baseUnit}
+                          <p className="text-xl font-bold text-slate-900 tabular-nums mt-0.5">
+                            {renderedIng.stockQuantity ?? 0}{" "}
+                            <span className="text-sm font-medium text-slate-500">
+                              {renderedIng.baseUnit}
+                            </span>
                           </p>
                         </div>
-                        <div className="inline-flex items-center rounded-xl border border-slate-200 bg-white overflow-hidden">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              adjustIngredientStock(renderedIng.id, -1)
-                            }
-                            className="cursor-pointer h-10 w-10 flex items-center justify-center text-slate-600 hover:bg-slate-100 active:scale-90 transition-all"
-                          >
-                            <Minus className="h-4 w-4" />
-                          </button>
-                          <input
-                            type="number"
-                            step="any"
-                            min="0"
-                            value={renderedIng.stockQuantity ?? 0}
-                            onFocus={(e) => e.currentTarget.select()}
-                            onChange={(e) => {
-                              const v = parseFloat(e.target.value);
-                              if (!isNaN(v) && v >= 0) {
-                                setIngredientStock(renderedIng.id, v);
-                              }
-                            }}
-                            className="w-16 h-10 bg-transparent text-center text-sm font-bold text-slate-900 tabular-nums focus:outline-none"
-                          />
-                          <button
-                            type="button"
-                            onClick={() =>
-                              adjustIngredientStock(renderedIng.id, 1)
-                            }
-                            className="cursor-pointer h-10 w-10 flex items-center justify-center text-slate-600 hover:bg-slate-100 active:scale-90 transition-all"
-                          >
-                            <Plus className="h-4 w-4" />
-                          </button>
-                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const targetId = renderedIng.id;
+                            setSelectedId(null);
+                            setTimeout(() => {
+                              requestQuickModal({
+                                kind: "stock",
+                                ingredientId: targetId,
+                              });
+                            }, 240);
+                          }}
+                          className="cursor-pointer h-10 px-4 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm font-semibold text-slate-800 hover:bg-slate-900 hover:text-white hover:border-slate-900 active:scale-95 inline-flex items-center gap-1.5 shadow-2xs transition-all"
+                        >
+                          <PackageCheck className="h-4 w-4 text-amber-500" />
+                          Actualizar
+                          <ArrowRight className="h-3.5 w-3.5" />
+                        </button>
                       </div>
 
-                      {renderedIng.preferredSupplierId && (
-                        <div className="rounded-2xl bg-slate-50/90 border border-slate-200/80 px-4 py-3 flex items-center justify-between text-sm">
-                          <span className="text-slate-500">
+                      {/* Editable Proveedor Preferido + Nuevo al vuelo */}
+                      <div className="rounded-2xl bg-slate-50/90 border border-slate-200/80 p-4 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-semibold text-slate-600 inline-flex items-center gap-1.5">
+                            <Store className="h-3.5 w-3.5 text-indigo-600" />
                             Proveedor preferido
                           </span>
-                          <span className="font-semibold text-slate-900">
-                            {suppliers.find(
-                              (s) => s.id === renderedIng.preferredSupplierId
-                            )?.name ?? "—"}
-                          </span>
+                          <button
+                            type="button"
+                            onClick={() => openNestedNewSupplier("pref")}
+                            className="cursor-pointer px-2 py-0.5 -mr-1.5 rounded-md text-xs font-semibold text-indigo-600 hover:bg-indigo-50 active:scale-95 inline-flex items-center gap-0.5 transition-all"
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                            Nuevo
+                          </button>
                         </div>
-                      )}
+                        <select
+                          value={renderedIng.preferredSupplierId ?? ""}
+                          onChange={(e) =>
+                            updateIngredient(renderedIng.id, {
+                              preferredSupplierId: e.target.value || undefined,
+                            })
+                          }
+                          className="w-full h-10 rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-medium text-slate-900 cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 transition-all"
+                        >
+                          <option value="">Sin proveedor preferido</option>
+                          {suppliers.map((s) => (
+                            <option key={s.id} value={s.id}>
+                              {s.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
                     </div>
                   ) : (
                     <div className="space-y-2">
