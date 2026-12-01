@@ -6,6 +6,7 @@ import {
   Check,
   X,
   CalendarRange,
+  BarChart3,
   TrendingUp,
   TrendingDown,
   Award,
@@ -57,6 +58,8 @@ export default function TemporadasPage() {
   const confirm = useConfirm();
   const { setFilterConfig, setHideDock } = useFloatingFilter();
 
+  const [activeTab, setActiveTab] = useState<"analysis" | "manage">("analysis");
+  const [tabAnimated, setTabAnimated] = useState(false);
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [compareMetric, setCompareMetric] = useState<CompareMetric>("summary");
 
@@ -552,7 +555,7 @@ export default function TemporadasPage() {
       : null;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <StickyPageHeader>
         {/* Clean Header (No top + button) */}
         <div className="flex items-center justify-between gap-3 flex-wrap">
@@ -578,6 +581,58 @@ export default function TemporadasPage() {
             )}
           </div>
         </div>
+
+        {/* Standardized Full-Width Animated Segmented Selector: Análisis | Temporadas */}
+        <div className="relative grid grid-cols-2 p-1 rounded-xl bg-slate-200/75 border border-slate-200/80">
+          <div
+            aria-hidden="true"
+            className={`absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-lg bg-white shadow-xs transition-transform duration-300 ease-out ${
+              activeTab === "manage" ? "translate-x-full" : "translate-x-0"
+            }`}
+          />
+          <button
+            type="button"
+            onClick={() => {
+              if (activeTab !== "analysis") {
+                setTabAnimated(true);
+                setActiveTab("analysis");
+              }
+            }}
+            className={`cursor-pointer relative z-10 h-10 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors duration-200 ${
+              activeTab === "analysis"
+                ? "text-slate-900"
+                : "text-slate-500 hover:text-slate-800"
+            }`}
+          >
+            <BarChart3
+              className={`h-4 w-4 ${
+                activeTab === "analysis" ? "text-indigo-600" : "text-slate-400"
+              }`}
+            />
+            <span>Análisis</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (activeTab !== "manage") {
+                setTabAnimated(true);
+                setActiveTab("manage");
+              }
+            }}
+            className={`cursor-pointer relative z-10 h-10 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors duration-200 ${
+              activeTab === "manage"
+                ? "text-slate-900"
+                : "text-slate-500 hover:text-slate-800"
+            }`}
+          >
+            <CalendarRange
+              className={`h-4 w-4 ${
+                activeTab === "manage" ? "text-emerald-600" : "text-slate-400"
+              }`}
+            />
+            <span>Temporadas ({filteredSeasons.length})</span>
+          </button>
+        </div>
       </StickyPageHeader>
 
       {filteredSeasons.length === 0 ? (
@@ -594,415 +649,522 @@ export default function TemporadasPage() {
           </p>
         </div>
       ) : (
-        <>
-          {/* ================= 1. COMPARATIVA GRÁFICA ENTRE TEMPORADAS ================= */}
-          <section className="rounded-2xl bg-white border border-slate-200/85 shadow-xs overflow-hidden">
-            {/* Header + Interactive Metric Switcher */}
-            <div className="px-5 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h2 className="text-base font-bold text-slate-900">
-                  Comparativa financiera
-                </h2>
-                <p className="text-xs text-slate-500 mt-0.5 flex items-center gap-2 flex-wrap tabular-nums">
-                  <span>
-                    Ingresos{" "}
-                    <strong className="text-indigo-600">
-                      {formatMXN(compareStats.totalIncome)}
-                    </strong>
-                  </span>
-                  <span className="text-slate-300">·</span>
-                  <span>
-                    Egresos{" "}
-                    <strong className="text-slate-700">
-                      {formatMXN(compareStats.totalExpenses)}
-                    </strong>
-                  </span>
-                  <span className="text-slate-300">·</span>
-                  <span>
-                    Ganancia{" "}
-                    <strong
-                      className={
-                        compareStats.totalProfit < 0
-                          ? "text-rose-600"
-                          : "text-emerald-600"
-                      }
-                    >
-                      {compareStats.totalProfit < 0 ? "" : "+"}
-                      {formatMXN(compareStats.totalProfit)}
-                    </strong>
-                  </span>
-                </p>
-              </div>
-
-              {/* Clean Segmented Metric Pills */}
-              <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 border border-slate-200/70 self-start sm:self-auto">
-                {(
-                  [
-                    { id: "summary", label: "Resumen" },
-                    { id: "income", label: "Ingresos" },
-                    { id: "expenses", label: "Egresos" },
-                    { id: "profit", label: "Ganancia" },
-                  ] as const
-                ).map((tab) => (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setCompareMetric(tab.id)}
-                    className={`cursor-pointer h-8 px-3 rounded-lg text-xs font-semibold transition-all ${
-                      compareMetric === tab.id
-                        ? "bg-white text-slate-900 shadow-2xs"
-                        : "text-slate-500 hover:text-slate-800"
+        <div
+          key={activeTab}
+          className={`space-y-5 ${tabAnimated ? "animate-tab-enter" : ""}`}
+        >
+          {activeTab === "analysis" ? (
+            /* ================= TAB 1: ANÁLISIS COMPARATIVO ================= */
+            <>
+              {/* Clean 3-Card Cumulative Totals Strip */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                <div className="rounded-2xl bg-white border border-slate-200/85 p-4 shadow-xs">
+                  <p className="text-xs font-semibold text-slate-400">
+                    Ingresos acumulados
+                  </p>
+                  <p className="text-xl sm:text-2xl font-bold text-indigo-600 tabular-nums mt-1">
+                    {formatMXN(compareStats.totalIncome)}
+                  </p>
+                </div>
+                <div className="rounded-2xl bg-white border border-slate-200/85 p-4 shadow-xs">
+                  <p className="text-xs font-semibold text-slate-400">
+                    Egresos acumulados
+                  </p>
+                  <p className="text-xl sm:text-2xl font-bold text-slate-900 tabular-nums mt-1">
+                    {formatMXN(compareStats.totalExpenses)}
+                  </p>
+                </div>
+                <div className="rounded-2xl bg-white border border-slate-200/85 p-4 shadow-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs font-semibold text-slate-400">
+                      Ganancia neta
+                    </p>
+                    {compareStats.totalIncome > 0 && (
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums ${
+                          compareStats.totalProfit < 0
+                            ? "bg-rose-50 text-rose-700"
+                            : "bg-emerald-50 text-emerald-700"
+                        }`}
+                      >
+                        {Math.round(
+                          (compareStats.totalProfit / compareStats.totalIncome) *
+                            100
+                        )}
+                        % margen
+                      </span>
+                    )}
+                  </div>
+                  <p
+                    className={`text-xl sm:text-2xl font-bold tabular-nums mt-1 ${
+                      compareStats.totalProfit < 0
+                        ? "text-rose-600"
+                        : "text-emerald-600"
                     }`}
                   >
-                    {tab.label}
-                  </button>
-                ))}
+                    {compareStats.totalProfit < 0 ? "" : "+"}
+                    {formatMXN(compareStats.totalProfit)}
+                  </p>
+                </div>
               </div>
-            </div>
 
-            {/* Legend (only in Resumen view) */}
-            {compareMetric === "summary" && (
-              <div className="px-5 pt-3.5 pb-1 flex items-center gap-4 text-[11px] font-semibold text-slate-500">
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-full bg-indigo-600" />
-                  Ingresos
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-full bg-slate-400" />
-                  Egresos
-                </span>
-                <span className="ml-auto hidden sm:inline text-slate-400 font-medium">
-                  Toca una temporada para ver su desglose
-                </span>
-              </div>
-            )}
+              {/* Comparativa Gráfica entre Temporadas */}
+              <section className="rounded-2xl bg-white border border-slate-200/85 shadow-xs overflow-hidden">
+                {/* Header + Interactive Metric Switcher */}
+                <div className="px-5 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-base font-bold text-slate-900">
+                      Comparativa entre temporadas
+                    </h2>
+                    <p className="text-xs text-slate-400 mt-0.5">
+                      Toca cualquier temporada para ver su desglose completo
+                    </p>
+                  </div>
 
-            {/* Animated Comparison Rows */}
-            <div className="p-5 space-y-4">
-              {chartRows.map((row) => {
-                const { season, summary } = row;
-                const isBest = compareStats.bestProfitId === season.id;
-                const isCurrent = activeSeason?.id === season.id;
-                const isLoss = summary.netProfit < 0;
+                  {/* Clean Segmented Metric Pills */}
+                  <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 border border-slate-200/70 self-start sm:self-auto">
+                    {(
+                      [
+                        { id: "summary", label: "Resumen" },
+                        { id: "income", label: "Ingresos" },
+                        { id: "expenses", label: "Egresos" },
+                        { id: "profit", label: "Ganancia" },
+                      ] as const
+                    ).map((tab) => (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => setCompareMetric(tab.id)}
+                        className={`cursor-pointer h-8 px-3 rounded-lg text-xs font-semibold transition-all ${
+                          compareMetric === tab.id
+                            ? "bg-white text-slate-900 shadow-2xs"
+                            : "text-slate-500 hover:text-slate-800"
+                        }`}
+                      >
+                        {tab.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
 
-                const incomePct = Math.round(
-                  (summary.totalIncome / compareStats.maxBarValue) * 100
-                );
-                const expensePct = Math.round(
-                  (summary.totalExpenses / compareStats.maxBarValue) * 100
-                );
-                const profitPct = Math.round(
-                  (Math.abs(summary.netProfit) / compareStats.maxBarValue) * 100
-                );
+                {/* Legend (only in Resumen view) */}
+                {compareMetric === "summary" && (
+                  <div className="px-5 pt-3.5 pb-1 flex items-center gap-4 text-[11px] font-semibold text-slate-500">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="h-2.5 w-2.5 rounded-full bg-indigo-600" />
+                      Ingresos
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="h-2.5 w-2.5 rounded-full bg-slate-400" />
+                      Egresos
+                    </span>
+                  </div>
+                )}
 
-                return (
-                  <div
-                    key={season.id}
-                    onClick={() => setSelectedId(season.id)}
-                    className="cursor-pointer group rounded-2xl p-3.5 -mx-1.5 hover:bg-slate-50/90 transition-colors"
-                  >
-                    <div className="flex items-center justify-between gap-3 mb-2">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="text-sm font-bold text-slate-900 truncate">
-                          {season.name}
-                        </span>
-                        <span className="text-xs font-semibold text-slate-400 tabular-nums shrink-0">
-                          {season.year}
-                        </span>
-                        {isBest && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-700 text-[10px] font-bold shrink-0">
-                            <Award className="h-3 w-3" />
-                            Mejor
-                          </span>
-                        )}
-                        {isCurrent && (
-                          <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-bold shrink-0">
-                            En uso
-                          </span>
-                        )}
-                      </div>
+                {/* Animated Comparison Rows */}
+                <div className="p-5 space-y-4">
+                  {chartRows.map((row) => {
+                    const { season, summary } = row;
+                    const isBest = compareStats.bestProfitId === season.id;
+                    const isCurrent = activeSeason?.id === season.id;
+                    const isLoss = summary.netProfit < 0;
 
-                      {/* Right Highlight Number */}
-                      {compareMetric === "summary" ? (
-                        <div className="flex items-center gap-2 shrink-0">
-                          <span
-                            className={`text-sm font-bold tabular-nums ${
-                              isLoss ? "text-rose-600" : "text-emerald-600"
-                            }`}
-                          >
-                            {isLoss ? "" : "+"}
-                            {formatMXN(summary.netProfit)}
-                          </span>
-                          {summary.marginPct !== null && (
+                    const incomePct = Math.round(
+                      (summary.totalIncome / compareStats.maxBarValue) * 100
+                    );
+                    const expensePct = Math.round(
+                      (summary.totalExpenses / compareStats.maxBarValue) * 100
+                    );
+                    const profitPct = Math.round(
+                      (Math.abs(summary.netProfit) / compareStats.maxBarValue) *
+                        100
+                    );
+
+                    return (
+                      <div
+                        key={season.id}
+                        onClick={() => setSelectedId(season.id)}
+                        className="cursor-pointer group rounded-2xl p-3.5 -mx-1.5 hover:bg-slate-50/90 transition-colors"
+                      >
+                        <div className="flex items-center justify-between gap-3 mb-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="text-sm font-bold text-slate-900 truncate">
+                              {season.name}
+                            </span>
+                            <span className="text-xs font-semibold text-slate-400 tabular-nums shrink-0">
+                              {season.year}
+                            </span>
+                            {isBest && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-700 text-[10px] font-bold shrink-0">
+                                <Award className="h-3 w-3" />
+                                Mejor
+                              </span>
+                            )}
+                            {isCurrent && (
+                              <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-bold shrink-0">
+                                En uso
+                              </span>
+                            )}
+                          </div>
+
+                          {/* Right Highlight Number */}
+                          {compareMetric === "summary" ? (
+                            <div className="flex items-center gap-2 shrink-0">
+                              <span
+                                className={`text-sm font-bold tabular-nums ${
+                                  isLoss ? "text-rose-600" : "text-emerald-600"
+                                }`}
+                              >
+                                {isLoss ? "" : "+"}
+                                {formatMXN(summary.netProfit)}
+                              </span>
+                              {summary.marginPct !== null && (
+                                <span
+                                  className={`px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums ${
+                                    isLoss
+                                      ? "bg-rose-50 text-rose-700"
+                                      : "bg-emerald-50 text-emerald-700"
+                                  }`}
+                                >
+                                  {summary.marginPct}%
+                                </span>
+                              )}
+                            </div>
+                          ) : compareMetric === "income" ? (
+                            <span className="text-sm font-bold text-indigo-600 tabular-nums shrink-0">
+                              {formatMXN(summary.totalIncome)}
+                            </span>
+                          ) : compareMetric === "expenses" ? (
+                            <span className="text-sm font-bold text-slate-800 tabular-nums shrink-0">
+                              {formatMXN(summary.totalExpenses)}
+                            </span>
+                          ) : (
                             <span
-                              className={`px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums ${
-                                isLoss
-                                  ? "bg-rose-50 text-rose-700"
-                                  : "bg-emerald-50 text-emerald-700"
+                              className={`text-sm font-bold tabular-nums inline-flex items-center gap-1 shrink-0 ${
+                                isLoss ? "text-rose-600" : "text-emerald-600"
                               }`}
                             >
-                              {summary.marginPct}%
+                              {isLoss ? (
+                                <TrendingDown className="h-3.5 w-3.5" />
+                              ) : (
+                                <TrendingUp className="h-3.5 w-3.5" />
+                              )}
+                              {isLoss ? "" : "+"}
+                              {formatMXN(summary.netProfit)}
                             </span>
                           )}
                         </div>
-                      ) : compareMetric === "income" ? (
-                        <span className="text-sm font-bold text-indigo-600 tabular-nums shrink-0">
-                          {formatMXN(summary.totalIncome)}
-                        </span>
-                      ) : compareMetric === "expenses" ? (
-                        <span className="text-sm font-bold text-slate-800 tabular-nums shrink-0">
-                          {formatMXN(summary.totalExpenses)}
-                        </span>
-                      ) : (
-                        <span
-                          className={`text-sm font-bold tabular-nums inline-flex items-center gap-1 shrink-0 ${
-                            isLoss ? "text-rose-600" : "text-emerald-600"
-                          }`}
-                        >
-                          {isLoss ? (
-                            <TrendingDown className="h-3.5 w-3.5" />
-                          ) : (
-                            <TrendingUp className="h-3.5 w-3.5" />
-                          )}
-                          {isLoss ? "" : "+"}
-                          {formatMXN(summary.netProfit)}
-                        </span>
-                      )}
-                    </div>
 
-                    {/* Visual Proportional Bars */}
-                    {compareMetric === "summary" ? (
-                      <div className="space-y-1.5">
-                        {/* Income Track */}
-                        <div className="flex items-center gap-3">
-                          <div className="flex-1 h-2.5 rounded-full bg-slate-100 overflow-hidden">
-                            <div
-                              style={{
-                                width: `${
-                                  summary.totalIncome > 0
-                                    ? Math.max(3, incomePct)
-                                    : 0
-                                }%`,
-                              }}
-                              className="h-full rounded-full bg-indigo-600 transition-all duration-500 ease-out"
-                            />
+                        {/* Visual Proportional Bars */}
+                        {compareMetric === "summary" ? (
+                          <div className="space-y-1.5">
+                            <div className="flex items-center gap-3">
+                              <div className="flex-1 h-2.5 rounded-full bg-slate-100 overflow-hidden">
+                                <div
+                                  style={{
+                                    width: `${
+                                      summary.totalIncome > 0
+                                        ? Math.max(3, incomePct)
+                                        : 0
+                                    }%`,
+                                  }}
+                                  className="h-full rounded-full bg-indigo-600 transition-all duration-500 ease-out"
+                                />
+                              </div>
+                              <span className="w-24 text-right text-xs font-semibold text-slate-600 tabular-nums shrink-0">
+                                {formatMXN(summary.totalIncome)}
+                              </span>
+                            </div>
+
+                            <div className="flex items-center gap-3">
+                              <div className="flex-1 h-2.5 rounded-full bg-slate-100 overflow-hidden">
+                                <div
+                                  style={{
+                                    width: `${
+                                      summary.totalExpenses > 0
+                                        ? Math.max(3, expensePct)
+                                        : 0
+                                    }%`,
+                                  }}
+                                  className={`h-full rounded-full transition-all duration-500 ease-out ${
+                                    isLoss ? "bg-rose-500" : "bg-slate-400"
+                                  }`}
+                                />
+                              </div>
+                              <span className="w-24 text-right text-xs font-medium text-slate-400 tabular-nums shrink-0">
+                                {formatMXN(summary.totalExpenses)}
+                              </span>
+                            </div>
                           </div>
-                          <span className="w-24 text-right text-xs font-semibold text-slate-600 tabular-nums shrink-0">
-                            {formatMXN(summary.totalIncome)}
-                          </span>
-                        </div>
-
-                        {/* Expenses Track */}
-                        <div className="flex items-center gap-3">
-                          <div className="flex-1 h-2.5 rounded-full bg-slate-100 overflow-hidden">
+                        ) : (
+                          <div className="h-3 w-full rounded-full bg-slate-100 overflow-hidden">
                             <div
                               style={{
                                 width: `${
-                                  summary.totalExpenses > 0
-                                    ? Math.max(3, expensePct)
+                                  compareMetric === "income"
+                                    ? summary.totalIncome > 0
+                                      ? Math.max(3, incomePct)
+                                      : 0
+                                    : compareMetric === "expenses"
+                                    ? summary.totalExpenses > 0
+                                      ? Math.max(3, expensePct)
+                                      : 0
+                                    : summary.netProfit !== 0
+                                    ? Math.max(3, profitPct)
                                     : 0
                                 }%`,
                               }}
                               className={`h-full rounded-full transition-all duration-500 ease-out ${
-                                isLoss ? "bg-rose-500" : "bg-slate-400"
+                                compareMetric === "income"
+                                  ? "bg-indigo-600"
+                                  : compareMetric === "expenses"
+                                  ? "bg-slate-700"
+                                  : isLoss
+                                  ? "bg-rose-500"
+                                  : "bg-emerald-500"
                               }`}
                             />
                           </div>
-                          <span className="w-24 text-right text-xs font-medium text-slate-400 tabular-nums shrink-0">
-                            {formatMXN(summary.totalExpenses)}
-                          </span>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="h-3 w-full rounded-full bg-slate-100 overflow-hidden">
-                        <div
-                          style={{
-                            width: `${
-                              compareMetric === "income"
-                                ? summary.totalIncome > 0
-                                  ? Math.max(3, incomePct)
-                                  : 0
-                                : compareMetric === "expenses"
-                                ? summary.totalExpenses > 0
-                                  ? Math.max(3, expensePct)
-                                  : 0
-                                : summary.netProfit !== 0
-                                ? Math.max(3, profitPct)
-                                : 0
-                            }%`,
-                          }}
-                          className={`h-full rounded-full transition-all duration-500 ease-out ${
-                            compareMetric === "income"
-                              ? "bg-indigo-600"
-                              : compareMetric === "expenses"
-                              ? "bg-slate-700"
-                              : isLoss
-                              ? "bg-rose-500"
-                              : "bg-emerald-500"
-                          }`}
-                        />
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-
-          {/* ================= 2. TARJETAS DE TEMPORADAS ================= */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {filteredSeasons.map(({ season, summary, priceCount }) => {
-              const isCurrent = activeSeason?.id === season.id;
-              const statusStyle = SEASON_STATUS_STYLE[season.status];
-              const isLoss = summary.netProfit < 0;
-              const expenseRatioPct =
-                summary.totalIncome > 0
-                  ? Math.min(
-                      100,
-                      Math.max(
-                        0,
-                        Math.round(
-                          (summary.totalExpenses / summary.totalIncome) * 100
-                        )
-                      )
-                    )
-                  : summary.totalExpenses > 0
-                  ? 100
-                  : 0;
-
-              return (
-                <article
-                  key={season.id}
-                  onClick={() => setSelectedId(season.id)}
-                  className={`cursor-pointer group rounded-2xl bg-white border shadow-xs overflow-hidden flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${
-                    isCurrent
-                      ? "border-indigo-300 ring-1 ring-indigo-500/15"
-                      : "border-slate-200/85 hover:border-slate-300"
-                  }`}
-                >
-                  <div>
-                    <div
-                      className={`h-1 w-full ${
-                        isCurrent ? "bg-indigo-600" : statusStyle.bar
-                      }`}
-                    />
-
-                    <div className="p-5 space-y-4">
-                      {/* Top Header: Name + Status + Active Action */}
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex items-center gap-3 min-w-0">
-                          <div
-                            className={`h-10 w-10 rounded-xl border flex items-center justify-center shrink-0 ${statusStyle.badge}`}
-                          >
-                            <CalendarRange className="h-5 w-5" />
-                          </div>
-                          <div className="min-w-0">
-                            <h3 className="text-base font-bold text-slate-900 leading-snug truncate">
-                              {season.name}
-                            </h3>
-                            <div className="flex items-center gap-2 mt-0.5 text-xs text-slate-500">
-                              <span className="font-semibold tabular-nums">
-                                {season.year}
-                              </span>
-                              <span className="text-slate-300">·</span>
-                              <span className="inline-flex items-center gap-1">
-                                <span
-                                  className={`h-1.5 w-1.5 rounded-full ${statusStyle.dot}`}
-                                />
-                                {statusStyle.label}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-
-                        {isCurrent ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-indigo-50 border border-indigo-200/80 text-indigo-700 text-xs font-bold shrink-0">
-                            <Check className="h-3.5 w-3.5" />
-                            En uso
-                          </span>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setActiveSeasonId(season.id);
-                            }}
-                            className="cursor-pointer h-8 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-900 hover:text-white hover:border-slate-900 active:scale-95 transition-all shrink-0"
-                          >
-                            Usar
-                          </button>
                         )}
                       </div>
+                    );
+                  })}
+                </div>
+              </section>
 
-                      {/* 3-Column Financial Snapshot */}
-                      <div className="grid grid-cols-3 gap-2 pt-1">
+              {/* Clean Per-Season Key Indicators */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {filteredSeasons.map(({ season, summary }) => {
+                  const avgTicket =
+                    summary.ordersCount > 0
+                      ? summary.totalSoldOrders / summary.ordersCount
+                      : 0;
+                  const isLoss = summary.netProfit < 0;
+                  return (
+                    <article
+                      key={season.id}
+                      onClick={() => setSelectedId(season.id)}
+                      className="cursor-pointer group rounded-2xl bg-white border border-slate-200/85 p-5 shadow-xs hover:-translate-y-0.5 hover:shadow-md hover:border-slate-300 transition-all duration-200 space-y-3"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <h3 className="text-sm font-bold text-slate-900 truncate">
+                            {season.name}
+                          </h3>
+                          <span className="text-xs font-semibold text-slate-400 tabular-nums">
+                            {season.year}
+                          </span>
+                        </div>
+                        <ChevronRight className="h-4 w-4 text-slate-300 group-hover:text-indigo-600 group-hover:translate-x-0.5 transition-all shrink-0" />
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2 pt-1 border-t border-slate-100">
                         <div>
                           <p className="text-[11px] font-medium text-slate-400">
-                            Ingresos
+                            Pedidos
                           </p>
-                          <p className="text-sm sm:text-base font-bold text-slate-900 tabular-nums mt-0.5">
-                            {formatMXN(summary.totalIncome)}
+                          <p className="text-sm font-bold text-slate-900 tabular-nums mt-0.5">
+                            {summary.ordersCount}
                           </p>
                         </div>
                         <div>
                           <p className="text-[11px] font-medium text-slate-400">
-                            Egresos
+                            Ticket prom.
                           </p>
-                          <p className="text-sm sm:text-base font-bold text-slate-600 tabular-nums mt-0.5">
-                            {formatMXN(summary.totalExpenses)}
+                          <p className="text-sm font-bold text-slate-900 tabular-nums mt-0.5">
+                            {formatMXN(avgTicket)}
                           </p>
                         </div>
                         <div className="text-right">
                           <p className="text-[11px] font-medium text-slate-400">
-                            Ganancia
+                            {summary.pendingReceivable > 0
+                              ? "Por cobrar"
+                              : "Margen neto"}
                           </p>
                           <p
-                            className={`text-sm sm:text-base font-bold tabular-nums mt-0.5 ${
-                              isLoss ? "text-rose-600" : "text-emerald-600"
+                            className={`text-sm font-bold tabular-nums mt-0.5 ${
+                              summary.pendingReceivable > 0
+                                ? "text-amber-600"
+                                : isLoss
+                                ? "text-rose-600"
+                                : "text-emerald-600"
                             }`}
                           >
-                            {isLoss ? "" : "+"}
-                            {formatMXN(summary.netProfit)}
+                            {summary.pendingReceivable > 0
+                              ? formatMXN(summary.pendingReceivable)
+                              : summary.marginPct !== null
+                              ? `${summary.marginPct}%`
+                              : "—"}
                           </p>
                         </div>
                       </div>
+                    </article>
+                  );
+                })}
+              </div>
+            </>
+          ) : (
+            /* ================= TAB 2: GESTIÓN (ACTIVAR / DESACTIVAR TEMPORADAS) ================= */
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {filteredSeasons.map(({ season, summary, priceCount }) => {
+                const isCurrent = activeSeason?.id === season.id;
+                const statusStyle = SEASON_STATUS_STYLE[season.status];
+                const isLoss = summary.netProfit < 0;
 
-                      {/* Mini Graphic Bar */}
-                      {(summary.totalIncome > 0 || summary.totalExpenses > 0) && (
-                        <div className="space-y-1">
-                          <div
-                            className={`h-1.5 w-full rounded-full overflow-hidden flex ${
-                              isLoss ? "bg-rose-500/90" : "bg-emerald-500/85"
-                            }`}
-                          >
+                return (
+                  <article
+                    key={season.id}
+                    onClick={() => setSelectedId(season.id)}
+                    className={`cursor-pointer group rounded-2xl bg-white border shadow-xs overflow-hidden flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${
+                      isCurrent
+                        ? "border-indigo-300 ring-1 ring-indigo-500/15"
+                        : "border-slate-200/85 hover:border-slate-300"
+                    }`}
+                  >
+                    <div>
+                      <div
+                        className={`h-1 w-full transition-colors ${
+                          isCurrent ? "bg-indigo-600" : statusStyle.bar
+                        }`}
+                      />
+
+                      <div className="p-5 space-y-4">
+                        {/* Top Header: Name + Year + Active Workspace Switch */}
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-center gap-3 min-w-0">
                             <div
-                              style={{ width: `${expenseRatioPct}%` }}
-                              className="h-full bg-slate-800/80 transition-all duration-300"
-                            />
+                              className={`h-10 w-10 rounded-xl border flex items-center justify-center shrink-0 transition-colors ${statusStyle.badge}`}
+                            >
+                              <CalendarRange className="h-5 w-5" />
+                            </div>
+                            <div className="min-w-0">
+                              <h3 className="text-base font-bold text-slate-900 leading-snug truncate">
+                                {season.name}
+                              </h3>
+                              <p className="text-xs font-semibold text-slate-400 tabular-nums mt-0.5">
+                                {season.year} · {summary.ordersCount}{" "}
+                                {summary.ordersCount === 1
+                                  ? "pedido"
+                                  : "pedidos"}{" "}
+                                · {priceCount}{" "}
+                                {priceCount === 1 ? "precio" : "precios"}
+                              </p>
+                            </div>
                           </div>
-                        </div>
-                      )}
-                    </div>
-                  </div>
 
-                  {/* Clean Footer */}
-                  <div className="px-5 py-3 border-t border-slate-100 bg-slate-50/50 flex items-center justify-between gap-2">
-                    <span className="text-xs font-medium text-slate-500 tabular-nums">
-                      {summary.ordersCount}{" "}
-                      {summary.ordersCount === 1 ? "pedido" : "pedidos"} ·{" "}
-                      {priceCount}{" "}
-                      {priceCount === 1 ? "precio" : "precios"}
-                    </span>
-                    <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-slate-400 group-hover:text-indigo-600 transition-colors">
-                      Detalle
-                      <ChevronRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
-                    </span>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        </>
+                          {isCurrent ? (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-indigo-50 border border-indigo-200/80 text-indigo-700 text-xs font-bold shrink-0">
+                              <Check className="h-3.5 w-3.5" />
+                              En uso
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setActiveSeasonId(season.id);
+                              }}
+                              className="cursor-pointer h-8 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-900 hover:text-white hover:border-slate-900 active:scale-95 transition-all shrink-0"
+                            >
+                              Usar en app
+                            </button>
+                          )}
+                        </div>
+
+                        {/* 1-Tap Status Toggle: Planeación | Activa | Cerrada */}
+                        <div
+                          onClick={(e) => e.stopPropagation()}
+                          className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-slate-100/90 border border-slate-200/70"
+                        >
+                          {(
+                            [
+                              {
+                                value: "planning",
+                                label: "Planeación",
+                                icon: Sparkles,
+                              },
+                              {
+                                value: "active",
+                                label: "Activa",
+                                icon: Check,
+                              },
+                              {
+                                value: "closed",
+                                label: "Cerrada",
+                                icon: Archive,
+                              },
+                            ] as const
+                          ).map((opt) => {
+                            const Icon = opt.icon;
+                            const selected = season.status === opt.value;
+                            return (
+                              <button
+                                key={opt.value}
+                                type="button"
+                                onClick={() =>
+                                  updateSeason(season.id, { status: opt.value })
+                                }
+                                className={`cursor-pointer h-8 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 active:scale-95 transition-all ${
+                                  selected
+                                    ? opt.value === "active"
+                                      ? "bg-emerald-600 text-white shadow-2xs"
+                                      : opt.value === "planning"
+                                      ? "bg-indigo-600 text-white shadow-2xs"
+                                      : "bg-slate-800 text-white shadow-2xs"
+                                    : "text-slate-500 hover:text-slate-800 hover:bg-white/60"
+                                }`}
+                              >
+                                <Icon className="h-3.5 w-3.5" />
+                                {opt.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        {season.notes && (
+                          <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed">
+                            {season.notes}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Clean Footer */}
+                    <div className="px-5 py-3 border-t border-slate-100 bg-slate-50/50 flex items-center justify-between gap-2">
+                      <span
+                        className={`text-xs font-bold tabular-nums ${
+                          isLoss ? "text-rose-600" : "text-emerald-600"
+                        }`}
+                      >
+                        {isLoss ? "" : "+"}
+                        {formatMXN(summary.netProfit)} ganancia
+                      </span>
+
+                      <div className="flex items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setEditingSeason(season);
+                            setEditOpen(true);
+                          }}
+                          className="cursor-pointer inline-flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-slate-900 transition-colors"
+                        >
+                          <Edit3 className="h-3.5 w-3.5" />
+                          Editar
+                        </button>
+                        <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-slate-400 group-hover:text-indigo-600 transition-colors">
+                          Detalle
+                          <ChevronRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
+                        </span>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </div>
       )}
 
       {detailPortal}
