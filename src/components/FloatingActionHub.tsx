@@ -25,6 +25,7 @@ import { useFloatingFilter } from "@/lib/floating-filter";
 import { OrderFormModal } from "@/components/OrderFormModal";
 import { RecipeFormModal } from "@/components/RecipeFormModal";
 import { PackageFormModal } from "@/components/PackageFormModal";
+import { SupplierFormModal } from "@/components/SupplierFormModal";
 import {
   QuickActionModals,
   type QuickModalKind,
@@ -252,7 +253,8 @@ export function FloatingActionHub() {
     activeModal &&
     activeModal !== "order" &&
     activeModal !== "recipe" &&
-    activeModal !== "package"
+    activeModal !== "package" &&
+    activeModal !== "supplier"
       ? activeModal
       : null;
 
@@ -557,6 +559,10 @@ export function FloatingActionHub() {
       />
       <PackageFormModal
         isOpen={activeModal === "package"}
+        onClose={() => setActiveModal(null)}
+      />
+      <SupplierFormModal
+        isOpen={activeModal === "supplier"}
         onClose={() => setActiveModal(null)}
       />
       <QuickActionModals
