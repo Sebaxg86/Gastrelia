@@ -19,6 +19,7 @@ export interface QuickModalRequest {
   kind:
     | "order"
     | "recipe"
+    | "package"
     | "shopping"
     | "ingredient"
     | "comparison"

@@ -12,6 +12,7 @@ import {
   Users,
   Store,
   ChefHat,
+  Gift,
   PackageCheck,
   Package,
   Scale,
@@ -23,12 +24,13 @@ import {
 import { useFloatingFilter } from "@/lib/floating-filter";
 import { OrderFormModal } from "@/components/OrderFormModal";
 import { RecipeFormModal } from "@/components/RecipeFormModal";
+import { PackageFormModal } from "@/components/PackageFormModal";
 import {
   QuickActionModals,
   type QuickModalKind,
 } from "@/components/QuickActionModals";
 
-type FabActionId = "order" | "recipe" | QuickModalKind;
+type FabActionId = "order" | "recipe" | "package" | QuickModalKind;
 
 interface FabActionDef {
   id: FabActionId;
@@ -92,6 +94,12 @@ const ALL_ACTIONS: Record<FabActionId, FabActionDef> = {
     icon: ChefHat,
     area: "catalogo",
   },
+  package: {
+    id: "package",
+    label: "Nuevo paquete",
+    icon: Gift,
+    area: "catalogo",
+  },
   supplier: {
     id: "supplier",
     label: "Nuevo proveedor",
@@ -125,7 +133,15 @@ const AREA_SECTIONS: {
   {
     id: "catalogo",
     title: "Catálogo e Inventario",
-    items: ["ingredient", "comparison", "price", "stock", "recipe", "supplier"],
+    items: [
+      "package",
+      "recipe",
+      "ingredient",
+      "comparison",
+      "price",
+      "stock",
+      "supplier",
+    ],
   },
   {
     id: "gestion",
@@ -150,13 +166,19 @@ function getPrioritiesForPath(
   if (fabContext === "pedidos:orders") {
     return ["order", "payment", "client"];
   }
+  if (fabContext === "recetario:packages") {
+    return ["package", "recipe", "price"];
+  }
+  if (fabContext === "recetario:recipes") {
+    return ["recipe", "package", "price"];
+  }
   if (fabContext === "cocina:pedidos") {
     return ["order", "shopping", "stock"];
   }
   if (pathname.startsWith("/pedidos")) return ["order", "payment", "client"];
   if (pathname.startsWith("/compras")) return ["shopping", "stock", "price"];
   if (pathname.startsWith("/precios")) return ["ingredient", "stock", "price"];
-  if (pathname.startsWith("/recetario")) return ["recipe", "price", "shopping"];
+  if (pathname.startsWith("/recetario")) return ["package", "recipe", "price"];
   if (pathname.startsWith("/proveedores")) return ["supplier", "comparison", "price"];
   if (pathname.startsWith("/finanzas")) return ["expense", "payment"];
   if (pathname.startsWith("/cuaderno")) return ["note", "shopping"];
@@ -227,7 +249,10 @@ export function FloatingActionHub() {
   }, [pathname, fabContext]);
 
   const quickModalKind: QuickModalKind | null =
-    activeModal && activeModal !== "order" && activeModal !== "recipe"
+    activeModal &&
+    activeModal !== "order" &&
+    activeModal !== "recipe" &&
+    activeModal !== "package"
       ? activeModal
       : null;
 
@@ -528,6 +553,10 @@ export function FloatingActionHub() {
       />
       <RecipeFormModal
         isOpen={activeModal === "recipe"}
+        onClose={() => setActiveModal(null)}
+      />
+      <PackageFormModal
+        isOpen={activeModal === "package"}
         onClose={() => setActiveModal(null)}
       />
       <QuickActionModals
