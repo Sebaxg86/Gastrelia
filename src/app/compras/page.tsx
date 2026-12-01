@@ -45,6 +45,7 @@ export default function ComprasPage() {
   const confirm = useConfirm();
 
   const [tab, setTab] = useState<"list" | "suggested">("list");
+  const [tabAnimated, setTabAnimated] = useState(false);
   const [statusFilter, setStatusFilter] = useState<string>("all");
 
   // Detail & price modal for a shopping list row
@@ -266,7 +267,12 @@ export default function ComprasPage() {
         />
         <button
           type="button"
-          onClick={() => setTab("list")}
+          onClick={() => {
+            if (tab !== "list") {
+              setTabAnimated(true);
+              setTab("list");
+            }
+          }}
           className={`cursor-pointer relative z-10 h-10 rounded-lg text-xs sm:text-sm font-semibold transition-colors duration-200 ${
             tab === "list"
               ? "text-slate-900"
@@ -277,7 +283,12 @@ export default function ComprasPage() {
         </button>
         <button
           type="button"
-          onClick={() => setTab("suggested")}
+          onClick={() => {
+            if (tab !== "suggested") {
+              setTabAnimated(true);
+              setTab("suggested");
+            }
+          }}
           className={`cursor-pointer relative z-10 h-10 rounded-lg text-xs sm:text-sm font-semibold transition-colors duration-200 ${
             tab === "suggested"
               ? "text-slate-900"
@@ -289,7 +300,7 @@ export default function ComprasPage() {
       </div>
 
       {/* Tab Content */}
-      <div key={tab} className="animate-tab-enter">
+      <div key={tab} className={tabAnimated ? "animate-tab-enter" : ""}>
         {tab === "suggested" ? (
           /* ================= TAB 2: FALTANTES DE PEDIDOS ================= */
           <div className="space-y-4">

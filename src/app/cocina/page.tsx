@@ -77,6 +77,7 @@ export default function CocinaPage() {
   const { setFilterConfig, setHideDock } = useFloatingFilter();
 
   const [view, setView] = useState<"cocina" | "pedidos">("cocina");
+  const [viewAnimated, setViewAnimated] = useState(false);
   const [stageFilter, setStageFilter] = useState<string>("all");
   const [pendingFilter, setPendingFilter] = useState<string>("all");
 
@@ -484,7 +485,7 @@ export default function CocinaPage() {
             ? "comanda-exit pointer-events-none"
             : isLanded
             ? "comanda-land"
-            : "comanda-enter"
+            : ""
         }`}
       >
         <div>
@@ -646,7 +647,12 @@ export default function CocinaPage() {
         />
         <button
           type="button"
-          onClick={() => setView("cocina")}
+          onClick={() => {
+            if (view !== "cocina") {
+              setViewAnimated(true);
+              setView("cocina");
+            }
+          }}
           className={`cursor-pointer relative z-10 h-10 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors duration-200 ${
             view === "cocina"
               ? "text-slate-900"
@@ -671,7 +677,12 @@ export default function CocinaPage() {
         </button>
         <button
           type="button"
-          onClick={() => setView("pedidos")}
+          onClick={() => {
+            if (view !== "pedidos") {
+              setViewAnimated(true);
+              setView("pedidos");
+            }
+          }}
           className={`cursor-pointer relative z-10 h-10 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors duration-200 ${
             view === "pedidos"
               ? "text-slate-900"
@@ -699,7 +710,10 @@ export default function CocinaPage() {
       </div>
 
       {/* ================= VIEW CONTENT ================= */}
-      <div key={view} className="animate-tab-enter space-y-5">
+      <div
+        key={view}
+        className={`space-y-5 ${viewAnimated ? "animate-tab-enter" : ""}`}
+      >
         {view === "cocina" ? (
           /* ================= VIEW 1: SPACIOUS STAGE LANES + DROP-BAR ================= */
           <>
@@ -871,9 +885,7 @@ export default function CocinaPage() {
                       key={ord.id}
                       onClick={() => setSelectedOrderId(ord.id)}
                       className={`cursor-pointer group rounded-2xl bg-white border border-slate-200/85 shadow-xs overflow-hidden flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-slate-300 ${
-                        isExiting
-                          ? "comanda-exit pointer-events-none"
-                          : "comanda-enter"
+                        isExiting ? "comanda-exit pointer-events-none" : ""
                       }`}
                     >
                       <div>

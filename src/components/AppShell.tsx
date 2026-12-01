@@ -1,6 +1,12 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -72,17 +78,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     useGastrelia();
 
   const [pendingPath, setPendingPath] = useState<string | null>(null);
-  const [isLeaving, setIsLeaving] = useState(false);
+  const [leavingFromPath, setLeavingFromPath] = useState<string | null>(null);
   const navTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const safetyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Reset exit transition cleanly when Next.js finishes navigating
+  // Derived synchronously on render -> ZERO 1-frame flash when pathname changes!
+  const isLeaving = leavingFromPath !== null && leavingFromPath === pathname;
+
+  // Scroll to top before browser paint on route change
+  useLayoutEffect(() => {
+    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+  }, [pathname]);
+
+  // Clean up navigation timers when pathname settles
   useEffect(() => {
     if (navTimerRef.current) clearTimeout(navTimerRef.current);
     if (safetyTimerRef.current) clearTimeout(safetyTimerRef.current);
-    setIsLeaving(false);
+    setLeavingFromPath(null);
     setPendingPath(null);
-    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
   }, [pathname]);
 
   useEffect(() => {
@@ -115,21 +128,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       if (safetyTimerRef.current) clearTimeout(safetyTimerRef.current);
 
       setPendingPath(href);
-      setIsLeaving(true);
+      setLeavingFromPath(pathname);
 
       navTimerRef.current = setTimeout(() => {
         router.push(href);
       }, 125);
 
       safetyTimerRef.current = setTimeout(() => {
-        setIsLeaving(false);
+        setLeavingFromPath(null);
         setPendingPath(null);
       }, 750);
     },
     [pathname, router]
   );
 
-  const effectivePath = pendingPath ?? pathname;
+  const effectivePath = isLeaving && pendingPath ? pendingPath : pathname;
 
   return (
     <FloatingFilterProvider>

@@ -109,6 +109,7 @@ export default function PedidosPage() {
   const confirm = useConfirm();
 
   const [tab, setTab] = useState<"orders" | "clients">("orders");
+  const [tabAnimated, setTabAnimated] = useState(false);
   const [statusFilter, setStatusFilter] = useState<string>("all");
 
   // Order Detail Modal with deterministic enter/exit animations
@@ -300,7 +301,12 @@ export default function PedidosPage() {
         />
         <button
           type="button"
-          onClick={() => setTab("orders")}
+          onClick={() => {
+            if (tab !== "orders") {
+              setTabAnimated(true);
+              setTab("orders");
+            }
+          }}
           className={`cursor-pointer relative z-10 h-10 rounded-lg text-xs sm:text-sm font-semibold transition-colors duration-200 ${
             tab === "orders"
               ? "text-slate-900"
@@ -311,7 +317,12 @@ export default function PedidosPage() {
         </button>
         <button
           type="button"
-          onClick={() => setTab("clients")}
+          onClick={() => {
+            if (tab !== "clients") {
+              setTabAnimated(true);
+              setTab("clients");
+            }
+          }}
           className={`cursor-pointer relative z-10 h-10 rounded-lg text-xs sm:text-sm font-semibold transition-colors duration-200 ${
             tab === "clients"
               ? "text-slate-900"
@@ -322,8 +333,8 @@ export default function PedidosPage() {
         </button>
       </div>
 
-      {/* Animated Tab Content */}
-      <div key={tab} className="animate-tab-enter">
+      {/* Animated Tab Content (animates only on intra-page tab switch, never doubles with page-enter) */}
+      <div key={tab} className={tabAnimated ? "animate-tab-enter" : ""}>
         {tab === "clients" ? (
           <ClientsTab />
         ) : (

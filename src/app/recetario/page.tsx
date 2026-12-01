@@ -25,6 +25,7 @@ export default function RecetarioPage() {
   const confirm = useConfirm();
 
   const [activeTab, setActiveTab] = useState<"recipes" | "packages">("recipes");
+  const [tabAnimated, setTabAnimated] = useState(false);
   const [search, setSearch] = useState("");
   const [catFilter, setCatFilter] = useState("all");
   const [selectedId, setSelectedId] = useState<string>(
@@ -115,7 +116,12 @@ export default function RecetarioPage() {
         />
         <button
           type="button"
-          onClick={() => setActiveTab("recipes")}
+          onClick={() => {
+            if (activeTab !== "recipes") {
+              setTabAnimated(true);
+              setActiveTab("recipes");
+            }
+          }}
           className={`cursor-pointer relative z-10 h-10 rounded-lg text-xs sm:text-sm font-semibold transition-colors duration-200 ${
             activeTab === "recipes"
               ? "text-slate-900"
@@ -126,7 +132,12 @@ export default function RecetarioPage() {
         </button>
         <button
           type="button"
-          onClick={() => setActiveTab("packages")}
+          onClick={() => {
+            if (activeTab !== "packages") {
+              setTabAnimated(true);
+              setActiveTab("packages");
+            }
+          }}
           className={`cursor-pointer relative z-10 h-10 rounded-lg text-xs sm:text-sm font-semibold transition-colors duration-200 ${
             activeTab === "packages"
               ? "text-slate-900"
@@ -137,7 +148,7 @@ export default function RecetarioPage() {
         </button>
       </div>
 
-      <div key={activeTab} className="animate-tab-enter">
+      <div key={activeTab} className={tabAnimated ? "animate-tab-enter" : ""}>
       {activeTab === "packages" ? (
         <PackagesTab />
       ) : (
