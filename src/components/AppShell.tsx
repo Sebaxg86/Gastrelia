@@ -31,6 +31,7 @@ import { useGastrelia } from "@/lib/store";
 import { FloatingFilterProvider } from "@/lib/floating-filter";
 import { ConfirmDialogProvider, useConfirm } from "@/lib/confirm-dialog";
 import { FloatingActionHub } from "@/components/FloatingActionHub";
+import { GastreliaLogo } from "@/components/GastreliaLogo";
 
 interface NavItem {
   href: string;
@@ -370,9 +371,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             onClick={(e) => handleNav(e, "/")}
             className="flex items-center gap-2.5 active:scale-95 transition-transform"
           >
-            <div className="h-8 w-8 rounded-lg bg-slate-900 text-white flex items-center justify-center font-bold text-sm tracking-tight">
-              G
-            </div>
+            <GastreliaLogo className="h-8 w-8 shadow-xs" />
             <span className="text-base font-semibold tracking-tight text-slate-900">
               Gastrelia
             </span>
@@ -442,9 +441,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <header className="lg:hidden sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 px-4 pt-[env(safe-area-inset-top,0px)]">
         <div className="h-[3.25rem] flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
-            <div className="h-7 w-7 rounded-md bg-slate-900 text-white flex items-center justify-center font-bold text-xs shrink-0">
-              G
-            </div>
+            <Link
+              href="/"
+              onClick={(e) => handleNav(e, "/")}
+              aria-label="Inicio"
+              className="active:scale-90 transition-transform shrink-0"
+            >
+              <GastreliaLogo className="h-7 w-7 shadow-2xs" />
+            </Link>
             <select
               value={activeSeason?.id ?? ""}
               onChange={(e) => setActiveSeasonId(e.target.value)}

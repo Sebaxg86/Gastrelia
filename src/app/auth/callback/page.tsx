@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, Loader2 } from "lucide-react";
 import { getSupabaseClient } from "@/lib/supabase";
+import { GastreliaLogo } from "@/components/GastreliaLogo";
 
 export default function AuthCallbackPage() {
   const router = useRouter();
@@ -89,9 +90,7 @@ export default function AuthCallbackPage() {
   return (
     <div className="min-h-dvh flex items-center justify-center bg-slate-50 p-6">
       <div className="w-full max-w-sm rounded-3xl bg-white border border-slate-200/90 shadow-xl p-8 text-center space-y-4">
-        <div className="h-12 w-12 rounded-2xl bg-slate-900 text-white font-bold text-xl flex items-center justify-center mx-auto shadow-sm">
-          G
-        </div>
+        <GastreliaLogo className="h-14 w-14 mx-auto shadow-md shadow-slate-900/15 rounded-2xl" />
 
         {errorMsg ? (
           <>

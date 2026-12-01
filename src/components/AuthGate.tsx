@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { useGastrelia } from "@/lib/store";
+import { GastreliaLogo } from "@/components/GastreliaLogo";
 
 function GoogleLogo({ className = "h-5 w-5" }: { className?: string }) {
   return (
@@ -64,9 +65,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     return (
       <div className="min-h-dvh flex items-center justify-center bg-slate-50 p-6">
         <div className="flex flex-col items-center gap-3.5 text-center">
-          <div className="h-14 w-14 rounded-2xl bg-slate-900 text-white font-bold text-2xl flex items-center justify-center shadow-lg shadow-slate-900/15">
-            G
-          </div>
+          <GastreliaLogo className="h-14 w-14 shadow-lg shadow-slate-900/15 rounded-2xl" />
           <div className="flex items-center gap-2 text-xs font-semibold text-slate-500">
             <Loader2 className="h-3.5 w-3.5 text-indigo-600 animate-spin" />
             <span>
@@ -98,9 +97,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
           <div className="p-7 sm:p-9 space-y-6">
             {/* Brand Identity */}
             <div className="text-center space-y-3">
-              <div className="h-14 w-14 rounded-2xl bg-slate-900 text-white font-bold text-2xl tracking-tight flex items-center justify-center mx-auto shadow-lg shadow-slate-900/15">
-                G
-              </div>
+              <GastreliaLogo className="h-16 w-16 mx-auto shadow-lg shadow-slate-900/15 rounded-[18px]" />
               <div className="space-y-1.5">
                 <h1 className="text-2xl font-bold tracking-tight text-slate-900">
                   Gastrelia

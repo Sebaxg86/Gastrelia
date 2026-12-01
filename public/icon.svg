@@ -1,6 +1,24 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#0F172A"/>
-  <path d="M168 256c0-48.6 39.4-88 88-88 30.8 0 57.9 15.8 73.6 39.8" fill="none" stroke="#FFFFFF" stroke-width="34" stroke-linecap="round"/>
-  <path d="M344 256c0 48.6-39.4 88-88 88-48.6 0-88-39.4-88-88" fill="none" stroke="#FFFFFF" stroke-width="34" stroke-linecap="round"/>
-  <path d="M256 256h88" stroke="#6366F1" stroke-width="34" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="g-bg" x1="64" y1="32" x2="448" y2="480" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E293B"/>
+      <stop offset="55%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#090E1A"/>
+    </linearGradient>
+    <radialGradient id="g-glow" cx="376" cy="152" r="240" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6366F1" stop-opacity="0.36"/>
+      <stop offset="60%" stop-color="#4F46E5" stop-opacity="0.1"/>
+      <stop offset="100%" stop-color="#4F46E5" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="g-star" x1="328" y1="96" x2="424" y2="200" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#C7D2FE"/>
+      <stop offset="48%" stop-color="#818CF8"/>
+      <stop offset="100%" stop-color="#4F46E5"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="128" fill="url(#g-bg)"/>
+  <rect width="512" height="512" rx="128" fill="url(#g-glow)"/>
+  <rect x="6" y="6" width="500" height="500" rx="122" stroke="#FFFFFF" stroke-opacity="0.11" stroke-width="12"/>
+  <path d="M 288.96 164.72 A 120 120 0 1 0 364 276 L 264 276" stroke="#FFFFFF" stroke-width="41.6" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 377.6 96 Q 384 144 432 150.4 Q 384 156.8 377.6 204.8 Q 371.2 156.8 323.2 150.4 Q 371.2 144 377.6 96 Z" fill="url(#g-star)"/>
 </svg>
