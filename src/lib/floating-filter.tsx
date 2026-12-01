@@ -29,7 +29,8 @@ export interface QuickModalRequest {
     | "payment"
     | "client"
     | "supplier"
-    | "note";
+    | "note"
+    | "season";
   ingredientId?: string;
 }
 

@@ -17,6 +17,7 @@ import {
   Package,
   Scale,
   BookOpen,
+  CalendarRange,
   X,
   SlidersHorizontal,
   Check,
@@ -27,12 +28,13 @@ import { RecipeFormModal } from "@/components/RecipeFormModal";
 import { PackageFormModal } from "@/components/PackageFormModal";
 import { SupplierFormModal } from "@/components/SupplierFormModal";
 import { NoteFormModal } from "@/components/NoteFormModal";
+import { SeasonFormModal } from "@/components/SeasonFormModal";
 import {
   QuickActionModals,
   type QuickModalKind,
 } from "@/components/QuickActionModals";
 
-type FabActionId = "order" | "recipe" | "package" | QuickModalKind;
+type FabActionId = "order" | "recipe" | "package" | "season" | QuickModalKind;
 
 interface FabActionDef {
   id: FabActionId;
@@ -120,6 +122,12 @@ const ALL_ACTIONS: Record<FabActionId, FabActionDef> = {
     icon: BookOpen,
     area: "gestion",
   },
+  season: {
+    id: "season",
+    label: "Nueva temporada",
+    icon: CalendarRange,
+    area: "gestion",
+  },
 };
 
 const AREA_SECTIONS: {
@@ -147,8 +155,8 @@ const AREA_SECTIONS: {
   },
   {
     id: "gestion",
-    title: "Finanzas y Notas",
-    items: ["expense", "note"],
+    title: "Finanzas y Gestión",
+    items: ["expense", "note", "season"],
   },
 ];
 
@@ -184,6 +192,7 @@ function getPrioritiesForPath(
   if (pathname.startsWith("/proveedores")) return ["supplier", "comparison", "price"];
   if (pathname.startsWith("/finanzas")) return ["expense", "payment"];
   if (pathname.startsWith("/cuaderno")) return ["note", "shopping"];
+  if (pathname.startsWith("/temporadas")) return ["season", "order", "expense"];
   if (pathname.startsWith("/cocina")) return ["shopping", "stock", "order"];
   return ["order", "shopping", "price"];
 }
@@ -256,7 +265,8 @@ export function FloatingActionHub() {
     activeModal !== "recipe" &&
     activeModal !== "package" &&
     activeModal !== "supplier" &&
-    activeModal !== "note"
+    activeModal !== "note" &&
+    activeModal !== "season"
       ? activeModal
       : null;
 
@@ -569,6 +579,10 @@ export function FloatingActionHub() {
       />
       <NoteFormModal
         isOpen={activeModal === "note"}
+        onClose={() => setActiveModal(null)}
+      />
+      <SeasonFormModal
+        isOpen={activeModal === "season"}
         onClose={() => setActiveModal(null)}
       />
       <QuickActionModals
