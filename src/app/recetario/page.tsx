@@ -25,6 +25,7 @@ import {
   RECIPE_CAT_STYLE,
 } from "@/components/RecipeDetailModal";
 import { PackagesTab } from "@/components/PackagesTab";
+import { StickyPageHeader } from "@/components/StickyPageHeader";
 
 const RECIPE_FILTER_OPTIONS = [
   { value: "all", label: "Todas las categorías", dotClass: "bg-slate-400" },
@@ -103,92 +104,94 @@ export default function RecetarioPage() {
       : null;
 
   return (
-    <div className="space-y-5 min-w-0">
-      {/* Clean Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5 flex-wrap">
-          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900">
-            Recetas y Paquetes
-          </h1>
-          {activeTab === "recipes" && activeCatLabel && (
-            <button
-              type="button"
-              onClick={() => setCatFilter("all")}
-              className="cursor-pointer h-7 px-2.5 rounded-full bg-indigo-50 border border-indigo-200/80 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 active:scale-95 inline-flex items-center gap-1 transition-all"
-            >
-              {activeCatLabel}
-              <X className="h-3 w-3" />
-            </button>
-          )}
+    <div className="space-y-4 min-w-0">
+      <StickyPageHeader>
+        {/* Clean Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900">
+              Recetas y Paquetes
+            </h1>
+            {activeTab === "recipes" && activeCatLabel && (
+              <button
+                type="button"
+                onClick={() => setCatFilter("all")}
+                className="cursor-pointer h-7 px-2.5 rounded-full bg-indigo-50 border border-indigo-200/80 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 active:scale-95 inline-flex items-center gap-1 transition-all"
+              >
+                {activeCatLabel}
+                <X className="h-3 w-3" />
+              </button>
+            )}
+          </div>
+
+          <div className="relative w-full sm:w-64">
+            <Search className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={
+                activeTab === "packages"
+                  ? "Buscar paquete..."
+                  : "Buscar receta..."
+              }
+              className="w-full h-10 pl-10 pr-3.5 rounded-xl bg-white border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 transition-all"
+            />
+          </div>
         </div>
 
-        <div className="relative w-full sm:w-64">
-          <Search className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={
+        {/* Standardized Full-Width Animated Segmented Selector: PAQUETES primero | RECETAS */}
+        <div className="relative grid grid-cols-2 p-1 rounded-xl bg-slate-200/75 border border-slate-200/80">
+          <div
+            aria-hidden="true"
+            className={`absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-lg bg-white shadow-xs transition-transform duration-300 ease-out ${
+              activeTab === "recipes" ? "translate-x-full" : "translate-x-0"
+            }`}
+          />
+          <button
+            type="button"
+            onClick={() => {
+              if (activeTab !== "packages") {
+                setTabAnimated(true);
+                setActiveTab("packages");
+              }
+            }}
+            className={`cursor-pointer relative z-10 h-10 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors duration-200 ${
               activeTab === "packages"
-                ? "Buscar paquete..."
-                : "Buscar receta..."
-            }
-            className="w-full h-10 pl-10 pr-3.5 rounded-xl bg-white border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 transition-all"
-          />
+                ? "text-slate-900"
+                : "text-slate-500 hover:text-slate-800"
+            }`}
+          >
+            <Gift
+              className={`h-4 w-4 ${
+                activeTab === "packages" ? "text-indigo-600" : "text-slate-400"
+              }`}
+            />
+            <span>Paquetes ({packages.length})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (activeTab !== "recipes") {
+                setTabAnimated(true);
+                setActiveTab("recipes");
+              }
+            }}
+            className={`cursor-pointer relative z-10 h-10 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors duration-200 ${
+              activeTab === "recipes"
+                ? "text-slate-900"
+                : "text-slate-500 hover:text-slate-800"
+            }`}
+          >
+            <ChefHat
+              className={`h-4 w-4 ${
+                activeTab === "recipes" ? "text-amber-500" : "text-slate-400"
+              }`}
+            />
+            <span>Recetas ({recipes.length})</span>
+          </button>
         </div>
-      </div>
-
-      {/* Standardized Full-Width Animated Segmented Selector: PAQUETES primero | RECETAS */}
-      <div className="relative grid grid-cols-2 p-1 rounded-xl bg-slate-200/75 border border-slate-200/80">
-        <div
-          aria-hidden="true"
-          className={`absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-lg bg-white shadow-xs transition-transform duration-300 ease-out ${
-            activeTab === "recipes" ? "translate-x-full" : "translate-x-0"
-          }`}
-        />
-        <button
-          type="button"
-          onClick={() => {
-            if (activeTab !== "packages") {
-              setTabAnimated(true);
-              setActiveTab("packages");
-            }
-          }}
-          className={`cursor-pointer relative z-10 h-10 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors duration-200 ${
-            activeTab === "packages"
-              ? "text-slate-900"
-              : "text-slate-500 hover:text-slate-800"
-          }`}
-        >
-          <Gift
-            className={`h-4 w-4 ${
-              activeTab === "packages" ? "text-indigo-600" : "text-slate-400"
-            }`}
-          />
-          <span>Paquetes ({packages.length})</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            if (activeTab !== "recipes") {
-              setTabAnimated(true);
-              setActiveTab("recipes");
-            }
-          }}
-          className={`cursor-pointer relative z-10 h-10 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors duration-200 ${
-            activeTab === "recipes"
-              ? "text-slate-900"
-              : "text-slate-500 hover:text-slate-800"
-          }`}
-        >
-          <ChefHat
-            className={`h-4 w-4 ${
-              activeTab === "recipes" ? "text-amber-500" : "text-slate-400"
-            }`}
-          />
-          <span>Recetas ({recipes.length})</span>
-        </button>
-      </div>
+      </StickyPageHeader>
 
       {/* ================= TAB CONTENT ================= */}
       <div key={activeTab} className={tabAnimated ? "animate-tab-enter" : ""}>

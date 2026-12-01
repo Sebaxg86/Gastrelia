@@ -23,6 +23,16 @@ body {
   overscroll-behavior-y: none;
 }
 
+:root {
+  --mobile-bar-h: calc(3.25rem + env(safe-area-inset-top, 0px));
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --mobile-bar-h: 0px;
+  }
+}
+
 .pb-safe {
   padding-bottom: max(0.65rem, env(safe-area-inset-bottom));
 }

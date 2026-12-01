@@ -19,6 +19,7 @@ import { useGastrelia } from "@/lib/store";
 import { useConfirm } from "@/lib/confirm-dialog";
 import { useFloatingFilter } from "@/lib/floating-filter";
 import { NoteFormModal } from "@/components/NoteFormModal";
+import { StickyPageHeader } from "@/components/StickyPageHeader";
 import { formatShortDate, type NotebookEntry } from "@/types/gastrelia";
 
 export default function CuadernoPage() {
@@ -356,52 +357,54 @@ export default function CuadernoPage() {
       : null;
 
   return (
-    <div className="space-y-5">
-      {/* Clean Header (No top + button) */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5 flex-wrap">
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            Cuaderno
-          </h1>
-          <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-xs font-semibold tabular-nums">
-            {filteredNotes.length}
-          </span>
-          {activeFilterMeta && (
-            <button
-              type="button"
-              onClick={() => setFilterMode("all")}
-              className="cursor-pointer inline-flex items-center gap-1.5 h-7 pl-2.5 pr-2 rounded-full bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 active:scale-95 transition-all"
-            >
-              <span
-                className={`h-2 w-2 rounded-full ${activeFilterMeta.dot}`}
-              />
-              {activeFilterMeta.label}
-              <X className="h-3.5 w-3.5 text-slate-400" />
-            </button>
-          )}
-        </div>
+    <div className="space-y-4">
+      <StickyPageHeader>
+        {/* Clean Header (No top + button) */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+              Cuaderno
+            </h1>
+            <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-xs font-semibold tabular-nums">
+              {filteredNotes.length}
+            </span>
+            {activeFilterMeta && (
+              <button
+                type="button"
+                onClick={() => setFilterMode("all")}
+                className="cursor-pointer inline-flex items-center gap-1.5 h-7 pl-2.5 pr-2 rounded-full bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 active:scale-95 transition-all"
+              >
+                <span
+                  className={`h-2 w-2 rounded-full ${activeFilterMeta.dot}`}
+                />
+                {activeFilterMeta.label}
+                <X className="h-3.5 w-3.5 text-slate-400" />
+              </button>
+            )}
+          </div>
 
-        <div className="relative w-full sm:w-64">
-          <Search className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar nota o etiqueta..."
-            className="w-full h-10 pl-10 pr-9 rounded-xl bg-white border border-slate-200/90 text-sm text-slate-900 placeholder:text-slate-400 shadow-2xs hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
-          />
-          {search && (
-            <button
-              type="button"
-              onClick={() => setSearch("")}
-              aria-label="Limpiar búsqueda"
-              className="cursor-pointer h-6 w-6 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center absolute right-2 top-1/2 -translate-y-1/2 transition-colors"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          )}
+          <div className="relative w-full sm:w-64">
+            <Search className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Buscar nota o etiqueta..."
+              className="w-full h-10 pl-10 pr-9 rounded-xl bg-white border border-slate-200/90 text-sm text-slate-900 placeholder:text-slate-400 shadow-2xs hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch("")}
+                aria-label="Limpiar búsqueda"
+                className="cursor-pointer h-6 w-6 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 flex items-center justify-center absolute right-2 top-1/2 -translate-y-1/2 transition-colors"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
         </div>
-      </div>
+      </StickyPageHeader>
 
       {/* Balanced Notebook Cards Grid */}
       {filteredNotes.length === 0 ? (

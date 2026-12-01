@@ -4,6 +4,7 @@ import React, { useMemo, useState } from "react";
 import { Plus, Camera, Trash2, X } from "lucide-react";
 import { useGastrelia } from "@/lib/store";
 import { useConfirm } from "@/lib/confirm-dialog";
+import { StickyPageHeader } from "@/components/StickyPageHeader";
 import {
   TRANSACTION_CATEGORIES,
   formatMXN,
@@ -146,20 +147,22 @@ export default function FinanzasPage() {
   };
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900">
-          Finanzas
-        </h1>
-        <button
-          type="button"
-          onClick={() => setModalOpen(true)}
-          className="h-9 px-3.5 rounded-lg bg-slate-900 text-white text-xs font-medium inline-flex items-center gap-1.5 hover:bg-slate-800 shrink-0"
-        >
-          <Plus className="h-3.5 w-3.5" />
-          Registrar movimiento
-        </button>
-      </div>
+    <div className="space-y-4">
+      <StickyPageHeader>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900">
+            Finanzas
+          </h1>
+          <button
+            type="button"
+            onClick={() => setModalOpen(true)}
+            className="h-9 px-3.5 rounded-lg bg-slate-900 text-white text-xs font-medium inline-flex items-center gap-1.5 hover:bg-slate-800 shrink-0"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Registrar movimiento
+          </button>
+        </div>
+      </StickyPageHeader>
 
       {/* KPI Bar */}
       {summary && (

@@ -24,6 +24,7 @@ import {
   type ResolvedKitchenRecipeBlock,
 } from "@/lib/kitchen-helpers";
 import { KitchenComandaModal } from "@/components/KitchenComandaModal";
+import { StickyPageHeader } from "@/components/StickyPageHeader";
 import {
   KITCHEN_STAGES,
   KITCHEN_STAGE_META,
@@ -610,7 +611,88 @@ export default function CocinaPage() {
   };
 
   return (
-    <div className="space-y-5 min-w-0">
+    <div className="space-y-4 min-w-0">
+      <StickyPageHeader>
+        {/* Header */}
+        <div className="flex items-center justify-between gap-3">
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900">
+            Cocina
+          </h1>
+        </div>
+
+        {/* Full-Width Animated Segmented Selector: Cocina | Pedidos */}
+        <div className="relative grid grid-cols-2 p-1 rounded-xl bg-slate-200/75 border border-slate-200/80">
+          <div
+            aria-hidden="true"
+            className={`absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-lg bg-white shadow-xs transition-transform duration-300 ease-out ${
+              view === "pedidos" ? "translate-x-full" : "translate-x-0"
+            }`}
+          />
+          <button
+            type="button"
+            onClick={() => {
+              if (view !== "cocina") {
+                setViewAnimated(true);
+                setView("cocina");
+              }
+            }}
+            className={`cursor-pointer relative z-10 h-10 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors duration-200 ${
+              view === "cocina"
+                ? "text-slate-900"
+                : "text-slate-500 hover:text-slate-800"
+            }`}
+          >
+            <Flame
+              className={`h-4 w-4 ${
+                view === "cocina" ? "text-amber-500" : "text-slate-400"
+              }`}
+            />
+            <span>Cocina</span>
+            <span
+              className={`px-1.5 py-0.5 rounded-md text-[11px] font-bold tabular-nums ${
+                view === "cocina"
+                  ? "bg-slate-900 text-white"
+                  : "bg-slate-300/70 text-slate-600"
+              }`}
+            >
+              {totalInKitchen}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (view !== "pedidos") {
+                setViewAnimated(true);
+                setView("pedidos");
+              }
+            }}
+            className={`cursor-pointer relative z-10 h-10 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors duration-200 ${
+              view === "pedidos"
+                ? "text-slate-900"
+                : "text-slate-500 hover:text-slate-800"
+            }`}
+          >
+            <ClipboardList
+              className={`h-4 w-4 ${
+                view === "pedidos" ? "text-indigo-600" : "text-slate-400"
+              }`}
+            />
+            <span>Pedidos</span>
+            <span
+              className={`px-1.5 py-0.5 rounded-md text-[11px] font-bold tabular-nums ${
+                view === "pedidos"
+                  ? "bg-indigo-600 text-white"
+                  : allPendingOrders.length > 0
+                  ? "bg-indigo-100 text-indigo-700"
+                  : "bg-slate-300/70 text-slate-600"
+              }`}
+            >
+              {allPendingOrders.length}
+            </span>
+          </button>
+        </div>
+      </StickyPageHeader>
+
       {/* Floating Confirmation Toast */}
       {toast && (
         <div className="fixed top-4 left-1/2 -translate-x-1/2 lg:left-[calc(50%+8rem)] z-50 kitchen-toast-in pointer-events-auto">
@@ -633,85 +715,6 @@ export default function CocinaPage() {
           </div>
         </div>
       )}
-
-      {/* Header */}
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900">
-          Cocina
-        </h1>
-      </div>
-
-      {/* Full-Width Animated Segmented Selector: Cocina | Pedidos */}
-      <div className="relative grid grid-cols-2 p-1 rounded-xl bg-slate-200/75 border border-slate-200/80">
-        <div
-          aria-hidden="true"
-          className={`absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-lg bg-white shadow-xs transition-transform duration-300 ease-out ${
-            view === "pedidos" ? "translate-x-full" : "translate-x-0"
-          }`}
-        />
-        <button
-          type="button"
-          onClick={() => {
-            if (view !== "cocina") {
-              setViewAnimated(true);
-              setView("cocina");
-            }
-          }}
-          className={`cursor-pointer relative z-10 h-10 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors duration-200 ${
-            view === "cocina"
-              ? "text-slate-900"
-              : "text-slate-500 hover:text-slate-800"
-          }`}
-        >
-          <Flame
-            className={`h-4 w-4 ${
-              view === "cocina" ? "text-amber-500" : "text-slate-400"
-            }`}
-          />
-          <span>Cocina</span>
-          <span
-            className={`px-1.5 py-0.5 rounded-md text-[11px] font-bold tabular-nums ${
-              view === "cocina"
-                ? "bg-slate-900 text-white"
-                : "bg-slate-300/70 text-slate-600"
-            }`}
-          >
-            {totalInKitchen}
-          </span>
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            if (view !== "pedidos") {
-              setViewAnimated(true);
-              setView("pedidos");
-            }
-          }}
-          className={`cursor-pointer relative z-10 h-10 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors duration-200 ${
-            view === "pedidos"
-              ? "text-slate-900"
-              : "text-slate-500 hover:text-slate-800"
-          }`}
-        >
-          <ClipboardList
-            className={`h-4 w-4 ${
-              view === "pedidos" ? "text-indigo-600" : "text-slate-400"
-            }`}
-          />
-          <span>Pedidos</span>
-          <span
-            className={`px-1.5 py-0.5 rounded-md text-[11px] font-bold tabular-nums ${
-              view === "pedidos"
-                ? "bg-indigo-600 text-white"
-                : allPendingOrders.length > 0
-                ? "bg-indigo-100 text-indigo-700"
-                : "bg-slate-300/70 text-slate-600"
-            }`}
-          >
-            {allPendingOrders.length}
-          </span>
-        </button>
-      </div>
 
       {/* ================= VIEW CONTENT ================= */}
       <div

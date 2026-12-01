@@ -23,6 +23,7 @@ import {
 import { useGastrelia } from "@/lib/store";
 import { useFloatingFilter } from "@/lib/floating-filter";
 import { useConfirm } from "@/lib/confirm-dialog";
+import { StickyPageHeader } from "@/components/StickyPageHeader";
 import {
   ORDER_STATUS_META,
   buildOrderWhatsAppSummary,
@@ -277,65 +278,67 @@ export default function PedidosPage() {
       : null;
 
   return (
-    <div className="space-y-5 min-w-0">
-      {/* Clean Title */}
-      <div className="flex items-center justify-between gap-2">
-        <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900">
-          Pedidos y Clientes
-        </h1>
-        {tab === "orders" && activeFilterLabel && (
+    <div className="space-y-4 min-w-0">
+      <StickyPageHeader>
+        {/* Clean Title */}
+        <div className="flex items-center justify-between gap-2">
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900">
+            Pedidos y Clientes
+          </h1>
+          {tab === "orders" && activeFilterLabel && (
+            <button
+              type="button"
+              onClick={() => setStatusFilter("all")}
+              className="cursor-pointer h-8 px-3 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200/80 text-xs font-semibold inline-flex items-center gap-1 hover:bg-indigo-100 active:scale-95 transition-all"
+            >
+              {activeFilterLabel}
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+
+        {/* Full-Width Animated Segmented Control */}
+        <div className="relative grid grid-cols-2 p-1 rounded-xl bg-slate-200/75 border border-slate-200/80">
+          <div
+            aria-hidden="true"
+            className={`absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-lg bg-white shadow-xs transition-transform duration-300 ease-out ${
+              tab === "clients" ? "translate-x-full" : "translate-x-0"
+            }`}
+          />
           <button
             type="button"
-            onClick={() => setStatusFilter("all")}
-            className="cursor-pointer h-8 px-3 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200/80 text-xs font-semibold inline-flex items-center gap-1 hover:bg-indigo-100 active:scale-95 transition-all"
+            onClick={() => {
+              if (tab !== "orders") {
+                setTabAnimated(true);
+                setTab("orders");
+              }
+            }}
+            className={`cursor-pointer relative z-10 h-10 rounded-lg text-xs sm:text-sm font-semibold transition-colors duration-200 ${
+              tab === "orders"
+                ? "text-slate-900"
+                : "text-slate-500 hover:text-slate-800"
+            }`}
           >
-            {activeFilterLabel}
-            <X className="h-3.5 w-3.5" />
+            Pedidos ({activeOrdersCount})
           </button>
-        )}
-      </div>
-
-      {/* Full-Width Animated Segmented Control */}
-      <div className="relative grid grid-cols-2 p-1 rounded-xl bg-slate-200/75 border border-slate-200/80">
-        <div
-          aria-hidden="true"
-          className={`absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-lg bg-white shadow-xs transition-transform duration-300 ease-out ${
-            tab === "clients" ? "translate-x-full" : "translate-x-0"
-          }`}
-        />
-        <button
-          type="button"
-          onClick={() => {
-            if (tab !== "orders") {
-              setTabAnimated(true);
-              setTab("orders");
-            }
-          }}
-          className={`cursor-pointer relative z-10 h-10 rounded-lg text-xs sm:text-sm font-semibold transition-colors duration-200 ${
-            tab === "orders"
-              ? "text-slate-900"
-              : "text-slate-500 hover:text-slate-800"
-          }`}
-        >
-          Pedidos ({activeOrdersCount})
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            if (tab !== "clients") {
-              setTabAnimated(true);
-              setTab("clients");
-            }
-          }}
-          className={`cursor-pointer relative z-10 h-10 rounded-lg text-xs sm:text-sm font-semibold transition-colors duration-200 ${
-            tab === "clients"
-              ? "text-slate-900"
-              : "text-slate-500 hover:text-slate-800"
-          }`}
-        >
-          Clientes ({clients.length})
-        </button>
-      </div>
+          <button
+            type="button"
+            onClick={() => {
+              if (tab !== "clients") {
+                setTabAnimated(true);
+                setTab("clients");
+              }
+            }}
+            className={`cursor-pointer relative z-10 h-10 rounded-lg text-xs sm:text-sm font-semibold transition-colors duration-200 ${
+              tab === "clients"
+                ? "text-slate-900"
+                : "text-slate-500 hover:text-slate-800"
+            }`}
+          >
+            Clientes ({clients.length})
+          </button>
+        </div>
+      </StickyPageHeader>
 
       {/* Animated Tab Content (animates only on intra-page tab switch, never doubles with page-enter) */}
       <div key={tab} className={tabAnimated ? "animate-tab-enter" : ""}>

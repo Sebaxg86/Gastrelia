@@ -26,6 +26,7 @@ import {
   SEASON_STATUS_STYLE,
   SeasonFormModal,
 } from "@/components/SeasonFormModal";
+import { StickyPageHeader } from "@/components/StickyPageHeader";
 import {
   formatMXN,
   getTransactionCategoryLabel,
@@ -551,31 +552,33 @@ export default function TemporadasPage() {
       : null;
 
   return (
-    <div className="space-y-6">
-      {/* Clean Header (No top + button) */}
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-2.5 flex-wrap">
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            Temporadas
-          </h1>
-          <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-xs font-semibold tabular-nums">
-            {filteredSeasons.length}
-          </span>
-          {activeFilterMeta && (
-            <button
-              type="button"
-              onClick={() => setStatusFilter("all")}
-              className="cursor-pointer inline-flex items-center gap-1.5 h-7 pl-2.5 pr-2 rounded-full bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 active:scale-95 transition-all"
-            >
-              <span
-                className={`h-2 w-2 rounded-full ${activeFilterMeta.dot}`}
-              />
-              {activeFilterMeta.label}
-              <X className="h-3.5 w-3.5 text-slate-400" />
-            </button>
-          )}
+    <div className="space-y-5">
+      <StickyPageHeader>
+        {/* Clean Header (No top + button) */}
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+              Temporadas
+            </h1>
+            <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-xs font-semibold tabular-nums">
+              {filteredSeasons.length}
+            </span>
+            {activeFilterMeta && (
+              <button
+                type="button"
+                onClick={() => setStatusFilter("all")}
+                className="cursor-pointer inline-flex items-center gap-1.5 h-7 pl-2.5 pr-2 rounded-full bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 active:scale-95 transition-all"
+              >
+                <span
+                  className={`h-2 w-2 rounded-full ${activeFilterMeta.dot}`}
+                />
+                {activeFilterMeta.label}
+                <X className="h-3.5 w-3.5 text-slate-400" />
+              </button>
+            )}
+          </div>
         </div>
-      </div>
+      </StickyPageHeader>
 
       {filteredSeasons.length === 0 ? (
         <div className="rounded-3xl bg-white border border-slate-200/90 p-12 text-center space-y-2.5">

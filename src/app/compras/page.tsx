@@ -14,6 +14,7 @@ import {
 import { useGastrelia } from "@/lib/store";
 import { useFloatingFilter } from "@/lib/floating-filter";
 import { useConfirm } from "@/lib/confirm-dialog";
+import { StickyPageHeader } from "@/components/StickyPageHeader";
 import {
   convertQuantityToBaseUnit,
   formatMXN,
@@ -223,81 +224,83 @@ export default function ComprasPage() {
     : null;
 
   return (
-    <div className="space-y-5 min-w-0">
-      {/* Clean Header */}
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-baseline gap-3">
-          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900">
-            Lista de Compras
-          </h1>
-          {tab === "list" && pendingEstimatedTotal > 0 && (
-            <span className="text-xs sm:text-sm font-semibold text-slate-500 tabular-nums">
-              Est. {formatMXN(pendingEstimatedTotal)}
-            </span>
+    <div className="space-y-4 min-w-0">
+      <StickyPageHeader>
+        {/* Clean Header */}
+        <div className="flex items-center justify-between gap-3 flex-wrap">
+          <div className="flex items-baseline gap-3">
+            <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900">
+              Lista de Compras
+            </h1>
+            {tab === "list" && pendingEstimatedTotal > 0 && (
+              <span className="text-xs sm:text-sm font-semibold text-slate-500 tabular-nums">
+                Est. {formatMXN(pendingEstimatedTotal)}
+              </span>
+            )}
+          </div>
+          {tab === "list" && purchasedCount > 0 && (
+            <button
+              type="button"
+              onClick={async () => {
+                if (!activeSeason) return;
+                const ok = await confirm({
+                  title: `¿Limpiar ${purchasedCount} comprados?`,
+                  description:
+                    "Se quitarán de tu lista de compras los insumos ya marcados (tu inventario se conserva).",
+                  confirmLabel: "Limpiar",
+                  tone: "warning",
+                });
+                if (ok) clearPurchasedShoppingItems(activeSeason.id);
+              }}
+              className="cursor-pointer h-9 px-3.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-600 hover:bg-slate-50 hover:text-slate-900 active:scale-95 transition-all"
+            >
+              Limpiar comprados ({purchasedCount})
+            </button>
           )}
         </div>
-        {tab === "list" && purchasedCount > 0 && (
+
+        {/* Full-Width Animated Segmented Control */}
+        <div className="relative grid grid-cols-2 p-1 rounded-xl bg-slate-200/75 border border-slate-200/80">
+          <div
+            aria-hidden="true"
+            className={`absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-lg bg-white shadow-xs transition-transform duration-300 ease-out ${
+              tab === "suggested" ? "translate-x-full" : "translate-x-0"
+            }`}
+          />
           <button
             type="button"
-            onClick={async () => {
-              if (!activeSeason) return;
-              const ok = await confirm({
-                title: `¿Limpiar ${purchasedCount} comprados?`,
-                description:
-                  "Se quitarán de tu lista de compras los insumos ya marcados (tu inventario se conserva).",
-                confirmLabel: "Limpiar",
-                tone: "warning",
-              });
-              if (ok) clearPurchasedShoppingItems(activeSeason.id);
+            onClick={() => {
+              if (tab !== "list") {
+                setTabAnimated(true);
+                setTab("list");
+              }
             }}
-            className="cursor-pointer h-9 px-3.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-600 hover:bg-slate-50 hover:text-slate-900 active:scale-95 transition-all"
+            className={`cursor-pointer relative z-10 h-10 rounded-lg text-xs sm:text-sm font-semibold transition-colors duration-200 ${
+              tab === "list"
+                ? "text-slate-900"
+                : "text-slate-500 hover:text-slate-800"
+            }`}
           >
-            Limpiar comprados ({purchasedCount})
+            Mi lista ({pendingCount})
           </button>
-        )}
-      </div>
-
-      {/* Full-Width Animated Segmented Control */}
-      <div className="relative grid grid-cols-2 p-1 rounded-xl bg-slate-200/75 border border-slate-200/80">
-        <div
-          aria-hidden="true"
-          className={`absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-lg bg-white shadow-xs transition-transform duration-300 ease-out ${
-            tab === "suggested" ? "translate-x-full" : "translate-x-0"
-          }`}
-        />
-        <button
-          type="button"
-          onClick={() => {
-            if (tab !== "list") {
-              setTabAnimated(true);
-              setTab("list");
-            }
-          }}
-          className={`cursor-pointer relative z-10 h-10 rounded-lg text-xs sm:text-sm font-semibold transition-colors duration-200 ${
-            tab === "list"
-              ? "text-slate-900"
-              : "text-slate-500 hover:text-slate-800"
-          }`}
-        >
-          Mi lista ({pendingCount})
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            if (tab !== "suggested") {
-              setTabAnimated(true);
-              setTab("suggested");
-            }
-          }}
-          className={`cursor-pointer relative z-10 h-10 rounded-lg text-xs sm:text-sm font-semibold transition-colors duration-200 ${
-            tab === "suggested"
-              ? "text-slate-900"
-              : "text-slate-500 hover:text-slate-800"
-          }`}
-        >
-          Faltantes ({orderSuggestions.length})
-        </button>
-      </div>
+          <button
+            type="button"
+            onClick={() => {
+              if (tab !== "suggested") {
+                setTabAnimated(true);
+                setTab("suggested");
+              }
+            }}
+            className={`cursor-pointer relative z-10 h-10 rounded-lg text-xs sm:text-sm font-semibold transition-colors duration-200 ${
+              tab === "suggested"
+                ? "text-slate-900"
+                : "text-slate-500 hover:text-slate-800"
+            }`}
+          >
+            Faltantes ({orderSuggestions.length})
+          </button>
+        </div>
+      </StickyPageHeader>
 
       {/* Tab Content */}
       <div key={tab} className={tabAnimated ? "animate-tab-enter" : ""}>

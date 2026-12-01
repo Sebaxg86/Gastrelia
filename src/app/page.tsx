@@ -4,6 +4,7 @@ import React, { useMemo } from "react";
 import Link from "next/link";
 import { ArrowRight, Plus, ShoppingCart, Flame } from "lucide-react";
 import { useGastrelia } from "@/lib/store";
+import { StickyPageHeader } from "@/components/StickyPageHeader";
 import {
   ORDER_STATUS_META,
   formatMXN,
@@ -58,38 +59,40 @@ export default function DashboardPage() {
   }, [ingredients, suppliers, getIngredientPriceSummary]);
 
   return (
-    <div className="space-y-6">
-      {/* Minimal Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900">
-            {activeSeason?.name ?? "Resumen"}
-          </h1>
+    <div className="space-y-5">
+      <StickyPageHeader>
+        {/* Minimal Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900">
+              {activeSeason?.name ?? "Resumen"}
+            </h1>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/compras"
+              className="h-9 px-3 rounded-lg bg-white border border-slate-200 text-slate-700 text-xs font-medium inline-flex items-center gap-1.5 hover:bg-slate-50 transition"
+            >
+              <ShoppingCart className="h-3.5 w-3.5 text-slate-500" />
+              Compras
+            </Link>
+            <Link
+              href="/cocina"
+              className="h-9 px-3 rounded-lg bg-white border border-slate-200 text-slate-700 text-xs font-medium inline-flex items-center gap-1.5 hover:bg-slate-50 transition"
+            >
+              <Flame className="h-3.5 w-3.5 text-indigo-600" />
+              Cocina
+            </Link>
+            <Link
+              href="/pedidos"
+              className="h-9 px-3.5 rounded-lg bg-slate-900 text-white text-xs font-medium inline-flex items-center gap-1.5 hover:bg-slate-800 transition"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Nuevo pedido
+            </Link>
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Link
-            href="/compras"
-            className="h-9 px-3 rounded-lg bg-white border border-slate-200 text-slate-700 text-xs font-medium inline-flex items-center gap-1.5 hover:bg-slate-50 transition"
-          >
-            <ShoppingCart className="h-3.5 w-3.5 text-slate-500" />
-            Compras
-          </Link>
-          <Link
-            href="/cocina"
-            className="h-9 px-3 rounded-lg bg-white border border-slate-200 text-slate-700 text-xs font-medium inline-flex items-center gap-1.5 hover:bg-slate-50 transition"
-          >
-            <Flame className="h-3.5 w-3.5 text-indigo-600" />
-            Cocina
-          </Link>
-          <Link
-            href="/pedidos"
-            className="h-9 px-3.5 rounded-lg bg-slate-900 text-white text-xs font-medium inline-flex items-center gap-1.5 hover:bg-slate-800 transition"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            Nuevo pedido
-          </Link>
-        </div>
-      </div>
+      </StickyPageHeader>
 
       {/* Crisp 4-Column KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">

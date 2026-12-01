@@ -24,6 +24,7 @@ import {
 import { useGastrelia } from "@/lib/store";
 import { useFloatingFilter } from "@/lib/floating-filter";
 import { useConfirm } from "@/lib/confirm-dialog";
+import { StickyPageHeader } from "@/components/StickyPageHeader";
 import {
   BASE_UNITS,
   INGREDIENT_CATEGORIES,
@@ -362,88 +363,90 @@ export default function PreciosPage() {
       : getIngredientCategoryLabel(categoryFilter as IngredientCategory);
 
   return (
-    <div className="space-y-5 min-w-0">
-      {/* Clean Header (No + button up top — handled by contextual + FAB!) */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5 flex-wrap">
-          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900">
-            Insumos y Precios
-          </h1>
-          {activeCategoryLabel && (
-            <button
-              type="button"
-              onClick={() => setCategoryFilter("all")}
-              className="cursor-pointer h-7 px-2.5 rounded-full bg-indigo-50 border border-indigo-200/80 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 active:scale-95 inline-flex items-center gap-1 transition-all"
-            >
-              {activeCategoryLabel}
-              <X className="h-3 w-3" />
-            </button>
-          )}
+    <div className="space-y-4 min-w-0">
+      <StickyPageHeader>
+        {/* Clean Header (No + button up top — handled by contextual + FAB!) */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900">
+              Insumos y Precios
+            </h1>
+            {activeCategoryLabel && (
+              <button
+                type="button"
+                onClick={() => setCategoryFilter("all")}
+                className="cursor-pointer h-7 px-2.5 rounded-full bg-indigo-50 border border-indigo-200/80 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 active:scale-95 inline-flex items-center gap-1 transition-all"
+              >
+                {activeCategoryLabel}
+                <X className="h-3 w-3" />
+              </button>
+            )}
+          </div>
+
+          <div className="relative w-full sm:w-64">
+            <Search className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Buscar insumo..."
+              className="w-full h-10 pl-10 pr-3.5 rounded-xl bg-white border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 transition-all"
+            />
+          </div>
         </div>
 
-        <div className="relative w-full sm:w-64">
-          <Search className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar insumo..."
-            className="w-full h-10 pl-10 pr-3.5 rounded-xl bg-white border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 transition-all"
+        {/* Standardized Full-Width Animated Segmented Control: Insumos | Comparativa */}
+        <div className="relative grid grid-cols-2 p-1 rounded-xl bg-slate-200/75 border border-slate-200/80">
+          <div
+            aria-hidden="true"
+            className={`absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-lg bg-white shadow-xs transition-transform duration-300 ease-out ${
+              tab === "comparativa" ? "translate-x-full" : "translate-x-0"
+            }`}
           />
+          <button
+            type="button"
+            onClick={() => {
+              if (tab !== "insumos") {
+                setTabAnimated(true);
+                setTab("insumos");
+              }
+            }}
+            className={`cursor-pointer relative z-10 h-10 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors duration-200 ${
+              tab === "insumos"
+                ? "text-slate-900"
+                : "text-slate-500 hover:text-slate-800"
+            }`}
+          >
+            <Package
+              className={`h-4 w-4 ${
+                tab === "insumos" ? "text-indigo-600" : "text-slate-400"
+              }`}
+            />
+            <span>Insumos ({filteredIngredients.length})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (tab !== "comparativa") {
+                setTabAnimated(true);
+                setTab("comparativa");
+              }
+            }}
+            className={`cursor-pointer relative z-10 h-10 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors duration-200 ${
+              tab === "comparativa"
+                ? "text-slate-900"
+                : "text-slate-500 hover:text-slate-800"
+            }`}
+          >
+            <Scale
+              className={`h-4 w-4 ${
+                tab === "comparativa" ? "text-emerald-600" : "text-slate-400"
+              }`}
+            />
+            <span>Comparativa ({comparisonData.rows.length})</span>
+          </button>
         </div>
-      </div>
-
-      {/* Standardized Full-Width Animated Segmented Control: Insumos | Comparativa */}
-      <div className="relative grid grid-cols-2 p-1 rounded-xl bg-slate-200/75 border border-slate-200/80">
-        <div
-          aria-hidden="true"
-          className={`absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-lg bg-white shadow-xs transition-transform duration-300 ease-out ${
-            tab === "comparativa" ? "translate-x-full" : "translate-x-0"
-          }`}
-        />
-        <button
-          type="button"
-          onClick={() => {
-            if (tab !== "insumos") {
-              setTabAnimated(true);
-              setTab("insumos");
-            }
-          }}
-          className={`cursor-pointer relative z-10 h-10 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors duration-200 ${
-            tab === "insumos"
-              ? "text-slate-900"
-              : "text-slate-500 hover:text-slate-800"
-          }`}
-        >
-          <Package
-            className={`h-4 w-4 ${
-              tab === "insumos" ? "text-indigo-600" : "text-slate-400"
-            }`}
-          />
-          <span>Insumos ({filteredIngredients.length})</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            if (tab !== "comparativa") {
-              setTabAnimated(true);
-              setTab("comparativa");
-            }
-          }}
-          className={`cursor-pointer relative z-10 h-10 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors duration-200 ${
-            tab === "comparativa"
-              ? "text-slate-900"
-              : "text-slate-500 hover:text-slate-800"
-          }`}
-        >
-          <Scale
-            className={`h-4 w-4 ${
-              tab === "comparativa" ? "text-emerald-600" : "text-slate-400"
-            }`}
-          />
-          <span>Comparativa ({comparisonData.rows.length})</span>
-        </button>
-      </div>
+      </StickyPageHeader>
 
       {/* ================= TAB CONTENT ================= */}
       <div key={tab} className={tabAnimated ? "animate-tab-enter" : ""}>
