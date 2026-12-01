@@ -32,18 +32,18 @@ export function StickyPageHeader({
   return (
     <div
       style={{ top: "var(--mobile-bar-h)" }}
-      className={`sticky z-20 -mx-4 px-4 sm:-mx-6 sm:px-6 lg:-mx-7 lg:px-7 -mt-5 pt-5 lg:-mt-6 lg:pt-6 pb-3.5 ${className}`}
+      className={`sticky z-20 -mx-4 px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8 -mt-4 pt-3.5 pb-3 lg:-mt-6 lg:pt-6 lg:pb-3.5 ${className}`}
     >
       {/* Opacity-faded frosted glass backdrop (only visible once scrolled) */}
       <div
         aria-hidden="true"
-        className={`pointer-events-none absolute inset-0 bg-[#F8FAFC]/82 backdrop-blur-xl border-b border-slate-200/80 shadow-[0_10px_28px_-16px_rgba(15,23,42,0.18)] 2xl:rounded-b-2xl 2xl:border-x transition-opacity duration-200 ease-out ${
+        className={`pointer-events-none absolute inset-0 bg-[#F8FAFC]/84 backdrop-blur-xl border-b border-slate-200/80 shadow-[0_10px_28px_-16px_rgba(15,23,42,0.18)] 2xl:rounded-b-2xl 2xl:border-x transition-opacity duration-200 ease-out ${
           scrolled ? "opacity-100" : "opacity-0"
         }`}
       />
 
       {/* Foreground Header & Tab Content */}
-      <div className="relative z-10 space-y-3.5">{children}</div>
+      <div className="relative z-10 space-y-2.5 lg:space-y-3.5">{children}</div>
     </div>
   );
 }

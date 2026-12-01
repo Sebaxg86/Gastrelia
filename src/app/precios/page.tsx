@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   Search,
   Plus,
@@ -368,7 +369,7 @@ export default function PreciosPage() {
         {/* Clean Header (No + button up top — handled by contextual + FAB!) */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
               Insumos y Precios
             </h1>
             {activeCategoryLabel && (
@@ -470,11 +471,13 @@ export default function PreciosPage() {
                 <table className="w-full text-left text-sm">
                   <thead className="bg-slate-50 border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500">
                     <tr>
-                      <th className="py-3 pl-5 pr-3 font-semibold">Insumo</th>
-                      <th className="py-3 px-3 font-semibold text-right">
+                      <th className="py-3 pl-3.5 sm:pl-5 pr-2 sm:pr-3 font-semibold">
+                        Insumo
+                      </th>
+                      <th className="py-3 px-2 sm:px-3 font-semibold text-right">
                         Stock
                       </th>
-                      <th className="py-3 pl-3 pr-5 font-semibold text-right">
+                      <th className="py-3 pl-2 sm:pl-3 pr-3.5 sm:pr-5 font-semibold text-right">
                         Precio
                       </th>
                     </tr>
@@ -490,17 +493,17 @@ export default function PreciosPage() {
                           onClick={() => openIngredientDetail(ing.id, "summary")}
                           className="cursor-pointer hover:bg-slate-50/90 active:bg-indigo-50/40 transition-colors"
                         >
-                          <td className="py-4 pl-5 pr-3">
-                            <p className="font-semibold text-slate-900 leading-snug">
+                          <td className="py-3.5 sm:py-4 pl-3.5 sm:pl-5 pr-2 sm:pr-3">
+                            <p className="font-semibold text-slate-900 leading-snug text-sm">
                               {ing.name}
                             </p>
                             <p className="text-xs text-slate-400 mt-0.5">
                               {getIngredientCategoryLabel(ing.category)}
                             </p>
                           </td>
-                          <td className="py-4 px-3 text-right whitespace-nowrap tabular-nums">
+                          <td className="py-3.5 sm:py-4 px-2 sm:px-3 text-right whitespace-nowrap tabular-nums">
                             <span
-                              className={`inline-flex items-center px-2.5 py-1 rounded-lg text-xs sm:text-sm font-semibold ${
+                              className={`inline-flex items-center px-2 sm:px-2.5 py-1 rounded-lg text-xs sm:text-sm font-semibold ${
                                 stock > 0
                                   ? "bg-emerald-50 text-emerald-700"
                                   : "bg-slate-100 text-slate-400"
@@ -509,12 +512,12 @@ export default function PreciosPage() {
                               {stock} {ing.baseUnit}
                             </span>
                           </td>
-                          <td className="py-4 pl-3 pr-5 text-right whitespace-nowrap tabular-nums">
-                            <p className="font-bold text-slate-900 leading-tight">
+                          <td className="py-3.5 sm:py-4 pl-2 sm:pl-3 pr-3.5 sm:pr-5 text-right whitespace-nowrap tabular-nums">
+                            <p className="font-bold text-slate-900 leading-tight text-sm">
                               {summary.latest
                                 ? formatMXN(summary.latest.unitPrice)
                                 : "—"}
-                              <span className="text-xs font-normal text-slate-400 ml-0.5">
+                              <span className="text-[11px] sm:text-xs font-normal text-slate-400 ml-0.5">
                                 /{ing.baseUnit}
                               </span>
                             </p>
@@ -557,68 +560,53 @@ export default function PreciosPage() {
               </p>
             </div>
           ) : (
-            <div className="bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-xs">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead className="bg-slate-50 border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500">
-                    <tr>
-                      <th className="py-3 pl-5 pr-4 font-semibold sticky left-0 bg-slate-50 z-10 min-w-[165px] border-r border-slate-200/70">
-                        Insumo
-                      </th>
-                      <th className="py-3 px-4 font-semibold text-right whitespace-nowrap bg-emerald-50/70 text-emerald-700 border-r border-emerald-200/60">
-                        Mejor precio
-                      </th>
-                      {comparisonData.activeSuppliers.map((sup) => (
-                        <th
-                          key={sup.id}
-                          className="py-3 px-4 font-semibold text-right whitespace-nowrap"
-                        >
-                          {sup.name}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {comparisonData.rows.map((row) => (
-                      <tr
-                        key={row.ingredient.id}
-                        onClick={() =>
-                          openIngredientDetail(row.ingredient.id, "history")
-                        }
-                        className="cursor-pointer group hover:bg-slate-50/90 active:bg-indigo-50/40 transition-colors"
-                      >
-                        <td className="py-4 pl-5 pr-4 sticky left-0 bg-white group-hover:bg-slate-50/90 z-10 border-r border-slate-100 transition-colors">
-                          <p className="font-semibold text-slate-900 leading-snug">
+            <>
+              {/* Mobile / iPhone 14 Scannable Supplier Comparison Cards */}
+              <div className="md:hidden space-y-3">
+                {comparisonData.rows.map((row) => {
+                  const quotedSuppliers = comparisonData.activeSuppliers
+                    .map((sup) => ({
+                      sup,
+                      entry: row.supMap.get(sup.id),
+                    }))
+                    .filter(
+                      (
+                        x
+                      ): x is {
+                        sup: (typeof comparisonData.activeSuppliers)[number];
+                        entry: { unitPrice: number; recordedAt: string };
+                      } => Boolean(x.entry)
+                    )
+                    .sort((a, b) => a.entry.unitPrice - b.entry.unitPrice);
+
+                  return (
+                    <article
+                      key={row.ingredient.id}
+                      onClick={() =>
+                        openIngredientDetail(row.ingredient.id, "history")
+                      }
+                      className="cursor-pointer rounded-2xl bg-white border border-slate-200/85 shadow-xs overflow-hidden active:scale-[0.99] transition-all"
+                    >
+                      <div className="px-4 py-3 bg-slate-50/75 border-b border-slate-100 flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <h3 className="text-sm font-bold text-slate-900 truncate">
                             {row.ingredient.name}
+                          </h3>
+                          <p className="text-[11px] text-slate-400">
+                            por {row.ingredient.baseUnit} · {row.supplierCount}{" "}
+                            {row.supplierCount === 1
+                              ? "proveedor"
+                              : "proveedores"}
                           </p>
-                          <p className="text-xs text-slate-400 mt-0.5">
-                            por {row.ingredient.baseUnit}
-                          </p>
-                        </td>
+                        </div>
+                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-700 text-xs font-bold tabular-nums shrink-0">
+                          <Check className="h-3 w-3" />
+                          {formatMXN(row.minPrice)}
+                        </span>
+                      </div>
 
-                        {/* FIRST DATA COLUMN: Mejor Precio */}
-                        <td className="py-4 px-4 text-right tabular-nums whitespace-nowrap bg-emerald-50/45 border-r border-emerald-100/80">
-                          <p className="font-bold text-emerald-700 inline-flex items-center justify-end gap-1">
-                            <Check className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                            {formatMXN(row.minPrice)}
-                          </p>
-                          <p className="text-[11px] font-medium text-emerald-700/75 truncate max-w-[140px] ml-auto mt-0.5">
-                            {row.bestSupplierName}
-                          </p>
-                        </td>
-
-                        {comparisonData.activeSuppliers.map((sup) => {
-                          const entry = row.supMap.get(sup.id);
-                          if (!entry) {
-                            return (
-                              <td
-                                key={sup.id}
-                                className="py-4 px-4 text-right text-slate-300 tabular-nums whitespace-nowrap"
-                              >
-                                —
-                              </td>
-                            );
-                          }
+                      <div className="divide-y divide-slate-100">
+                        {quotedSuppliers.map(({ sup, entry }) => {
                           const isBest =
                             entry.unitPrice === row.minPrice &&
                             row.supplierCount > 1;
@@ -632,54 +620,181 @@ export default function PreciosPage() {
                               : 0;
 
                           return (
-                            <td
+                            <div
                               key={sup.id}
-                              className="py-4 px-4 text-right tabular-nums whitespace-nowrap"
+                              className={`px-4 py-2.5 flex items-center justify-between gap-3 ${
+                                isBest ? "bg-emerald-50/35" : ""
+                              }`}
                             >
-                              <span
-                                className={
-                                  isBest
-                                    ? "font-bold text-emerald-700"
-                                    : "font-semibold text-slate-700"
-                                }
-                              >
-                                {formatMXN(entry.unitPrice)}
-                              </span>
-                              {diffPct > 0 && (
-                                <p className="text-[11px] font-medium text-rose-500 mt-0.5">
-                                  +{diffPct}%
-                                </p>
-                              )}
-                            </td>
+                              <div className="flex items-center gap-2 min-w-0">
+                                {isBest && (
+                                  <span className="h-2 w-2 rounded-full bg-emerald-500 shrink-0" />
+                                )}
+                                <span
+                                  className={`text-sm truncate ${
+                                    isBest
+                                      ? "font-semibold text-emerald-900"
+                                      : "font-medium text-slate-700"
+                                  }`}
+                                >
+                                  {sup.name}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-2 shrink-0 tabular-nums">
+                                {diffPct > 0 && (
+                                  <span className="text-[11px] font-semibold text-rose-500">
+                                    +{diffPct}%
+                                  </span>
+                                )}
+                                <span
+                                  className={`text-sm font-bold ${
+                                    isBest
+                                      ? "text-emerald-700"
+                                      : "text-slate-900"
+                                  }`}
+                                >
+                                  {formatMXN(entry.unitPrice)}
+                                </span>
+                              </div>
+                            </div>
                           );
                         })}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                      </div>
+                    </article>
+                  );
+                })}
               </div>
-            </div>
+
+              {/* iPad / Desktop Sticky Comparison Matrix Table */}
+              <div className="hidden md:block bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-xs">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-sm">
+                    <thead className="bg-slate-50 border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500">
+                      <tr>
+                        <th className="py-3 pl-5 pr-4 font-semibold sticky left-0 bg-slate-50 z-10 min-w-[165px] border-r border-slate-200/70">
+                          Insumo
+                        </th>
+                        <th className="py-3 px-4 font-semibold text-right whitespace-nowrap bg-emerald-50/70 text-emerald-700 border-r border-emerald-200/60">
+                          Mejor precio
+                        </th>
+                        {comparisonData.activeSuppliers.map((sup) => (
+                          <th
+                            key={sup.id}
+                            className="py-3 px-4 font-semibold text-right whitespace-nowrap"
+                          >
+                            {sup.name}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {comparisonData.rows.map((row) => (
+                        <tr
+                          key={row.ingredient.id}
+                          onClick={() =>
+                            openIngredientDetail(row.ingredient.id, "history")
+                          }
+                          className="cursor-pointer group hover:bg-slate-50/90 active:bg-indigo-50/40 transition-colors"
+                        >
+                          <td className="py-4 pl-5 pr-4 sticky left-0 bg-white group-hover:bg-slate-50/90 z-10 border-r border-slate-100 transition-colors">
+                            <p className="font-semibold text-slate-900 leading-snug">
+                              {row.ingredient.name}
+                            </p>
+                            <p className="text-xs text-slate-400 mt-0.5">
+                              por {row.ingredient.baseUnit}
+                            </p>
+                          </td>
+
+                          {/* FIRST DATA COLUMN: Mejor Precio */}
+                          <td className="py-4 px-4 text-right tabular-nums whitespace-nowrap bg-emerald-50/45 border-r border-emerald-100/80">
+                            <p className="font-bold text-emerald-700 inline-flex items-center justify-end gap-1">
+                              <Check className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                              {formatMXN(row.minPrice)}
+                            </p>
+                            <p className="text-[11px] font-medium text-emerald-700/75 truncate max-w-[140px] ml-auto mt-0.5">
+                              {row.bestSupplierName}
+                            </p>
+                          </td>
+
+                          {comparisonData.activeSuppliers.map((sup) => {
+                            const entry = row.supMap.get(sup.id);
+                            if (!entry) {
+                              return (
+                                <td
+                                  key={sup.id}
+                                  className="py-4 px-4 text-right text-slate-300 tabular-nums whitespace-nowrap"
+                                >
+                                  —
+                                </td>
+                              );
+                            }
+                            const isBest =
+                              entry.unitPrice === row.minPrice &&
+                              row.supplierCount > 1;
+                            const diffPct =
+                              row.minPrice > 0 && entry.unitPrice > row.minPrice
+                                ? Math.round(
+                                    ((entry.unitPrice - row.minPrice) /
+                                      row.minPrice) *
+                                      100
+                                  )
+                                : 0;
+
+                            return (
+                              <td
+                                key={sup.id}
+                                className="py-4 px-4 text-right tabular-nums whitespace-nowrap"
+                              >
+                                <span
+                                  className={
+                                    isBest
+                                      ? "font-bold text-emerald-700"
+                                      : "font-semibold text-slate-700"
+                                  }
+                                >
+                                  {formatMXN(entry.unitPrice)}
+                                </span>
+                                {diffPct > 0 && (
+                                  <p className="text-[11px] font-medium text-rose-500 mt-0.5">
+                                    +{diffPct}%
+                                  </p>
+                                )}
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </>
           )
         )}
       </div>
 
       {/* ================= INGREDIENT DETAIL & HISTORY MODAL ================= */}
-      {renderedIng && (
-        <div
-          onClick={() => setSelectedId(null)}
-          className={`fixed inset-0 lg:pl-64 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 backdrop-blur-md bg-slate-950/40 ${
-            detailClosing
-              ? "modal-backdrop-out pointer-events-none"
-              : "modal-backdrop-in pointer-events-auto"
-          }`}
-        >
+      {renderedIng &&
+        typeof document !== "undefined" &&
+        createPortal(
           <div
-            onClick={(e) => e.stopPropagation()}
-            className={`w-full sm:max-w-lg max-h-[88dvh] sm:max-h-[84dvh] rounded-t-3xl sm:rounded-2xl bg-white border border-slate-200/90 shadow-2xl overflow-hidden flex flex-col ${
-              detailClosing ? "modal-card-out" : "modal-card-in"
+            onClick={() => setSelectedId(null)}
+            className={`fixed inset-0 lg:pl-64 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 backdrop-blur-md bg-slate-950/40 ${
+              detailClosing
+                ? "modal-backdrop-out pointer-events-none"
+                : "modal-backdrop-in pointer-events-auto"
             }`}
           >
-            {/* Pinned Modal Header */}
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className={`w-full sm:max-w-lg max-h-[92dvh] sm:max-h-[84dvh] rounded-t-3xl sm:rounded-2xl bg-white border border-slate-200/90 shadow-2xl overflow-hidden flex flex-col ${
+                detailClosing ? "modal-card-out" : "modal-card-in"
+              }`}
+            >
+              <div className="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0 bg-white">
+                <div className="h-1 w-10 rounded-full bg-slate-300/80" />
+              </div>
+              {/* Pinned Modal Header */}
             <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0 bg-white">
               <div className="flex items-center gap-3 min-w-0">
                 {modalView !== "main" ? (
@@ -1228,8 +1343,9 @@ export default function PreciosPage() {
               </>
             )}
           </div>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
     </div>
   );
 }

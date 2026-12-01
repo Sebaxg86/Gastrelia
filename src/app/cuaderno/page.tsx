@@ -199,6 +199,9 @@ export default function CuadernoPage() {
                     renderedNote.isPinned ? "bg-indigo-600" : "bg-slate-800"
                   }`}
                 />
+                <div className="sm:hidden flex justify-center pt-2 pb-0 shrink-0 bg-white">
+                  <div className="h-1 w-10 rounded-full bg-slate-300/80" />
+                </div>
 
                 {/* Pinned Header */}
                 <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0 bg-white">
@@ -362,7 +365,7 @@ export default function CuadernoPage() {
         {/* Clean Header (No top + button) */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
               Cuaderno
             </h1>
             <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-xs font-semibold tabular-nums">

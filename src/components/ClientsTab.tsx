@@ -122,6 +122,9 @@ export function ClientsTab() {
                 modalClosing ? "modal-card-out" : "modal-card-in"
               }`}
             >
+              <div className="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0 bg-white">
+                <div className="h-1 w-10 rounded-full bg-slate-300/80" />
+              </div>
               {/* Pinned Header */}
               <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0 bg-white">
                 <div className="flex items-center gap-3 min-w-0">
@@ -243,15 +246,132 @@ export function ClientsTab() {
         />
       </div>
 
-      <div className="bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-xs">
+      <div className="md:hidden space-y-2.5">
+        {filtered.length === 0 ? (
+          <div className="rounded-3xl bg-white border border-slate-200/90 p-10 text-center space-y-2">
+            <div className="h-11 w-11 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+              <Users className="h-5 w-5" />
+            </div>
+            <p className="text-sm font-semibold text-slate-900">
+              Sin clientes encontrados
+            </p>
+          </div>
+        ) : (
+          filtered.map((cli) => {
+            const cliOrders = orders.filter(
+              (o) => o.clientId === cli.id && o.status !== "cancelled"
+            );
+            const totalSpent = cliOrders.reduce(
+              (sum, o) => sum + o.totalAmount,
+              0
+            );
+            const hasRealDietary =
+              cli.dietaryNotes &&
+              !["ninguna", "ninguno", "no", "n/a", "-"].includes(
+                cli.dietaryNotes.trim().toLowerCase()
+              );
+
+            return (
+              <article
+                key={cli.id}
+                className="rounded-2xl bg-white border border-slate-200/85 shadow-xs overflow-hidden"
+              >
+                <div className="p-4 space-y-2.5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <h3 className="text-[15px] font-bold text-slate-900 leading-snug truncate">
+                        {cli.name}
+                      </h3>
+                      {cli.address && (
+                        <p className="text-xs text-slate-400 flex items-center gap-1 mt-0.5 truncate">
+                          <MapPin className="h-3 w-3 shrink-0" />
+                          <span className="truncate">{cli.address}</span>
+                        </p>
+                      )}
+                    </div>
+                    <div className="text-right tabular-nums shrink-0">
+                      <p className="text-sm font-bold text-slate-900">
+                        {formatMXN(totalSpent)}
+                      </p>
+                      <p className="text-[11px] text-slate-400">
+                        {cliOrders.length}{" "}
+                        {cliOrders.length === 1 ? "pedido" : "pedidos"}
+                      </p>
+                    </div>
+                  </div>
+
+                  {hasRealDietary && (
+                    <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-amber-50 border border-amber-200/80 text-amber-800 text-xs font-medium max-w-full">
+                      <AlertTriangle className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                      <span className="truncate">{cli.dietaryNotes}</span>
+                    </div>
+                  )}
+                </div>
+
+                <div className="px-4 py-2.5 border-t border-slate-100 bg-slate-50/50 flex items-center justify-between gap-2">
+                  {cli.phone ? (
+                    <div className="flex items-center gap-2">
+                      <a
+                        href={buildWhatsAppUrl(cli.whatsapp || cli.phone)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="cursor-pointer h-9 px-3.5 rounded-xl bg-emerald-50 border border-emerald-200/80 text-emerald-700 text-xs font-semibold inline-flex items-center gap-1.5 active:scale-95 transition-all"
+                      >
+                        <MessageCircle className="h-3.5 w-3.5" />
+                        WhatsApp
+                      </a>
+                      <a
+                        href={`tel:${cli.phone.replace(/\s+/g, "")}`}
+                        aria-label="Llamar"
+                        className="cursor-pointer h-9 w-9 rounded-xl bg-white border border-slate-200 text-slate-600 active:scale-95 inline-flex items-center justify-center transition-all"
+                      >
+                        <Phone className="h-3.5 w-3.5" />
+                      </a>
+                    </div>
+                  ) : (
+                    <span className="text-xs text-slate-400">Sin teléfono</span>
+                  )}
+
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => openEdit(cli)}
+                      aria-label="Editar cliente"
+                      className="cursor-pointer h-9 w-9 rounded-xl bg-white border border-slate-200 text-slate-500 active:scale-90 inline-flex items-center justify-center transition-all"
+                    >
+                      <Edit3 className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const ok = await confirm({
+                          title: `¿Eliminar a "${cli.name}"?`,
+                          description:
+                            "Se eliminará este cliente de tu directorio.",
+                          confirmLabel: "Eliminar cliente",
+                        });
+                        if (ok) deleteClient(cli.id);
+                      }}
+                      aria-label="Eliminar cliente"
+                      className="cursor-pointer h-9 w-9 rounded-xl bg-white border border-slate-200 text-slate-400 hover:text-rose-600 active:scale-90 inline-flex items-center justify-center transition-all"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                </div>
+              </article>
+            );
+          })
+        )}
+      </div>
+
+      <div className="hidden md:block bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-xs">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500">
               <tr>
                 <th className="py-3 px-5 font-semibold">Cliente</th>
-                <th className="py-3 px-3 font-semibold hidden md:table-cell">
-                  Preferencias
-                </th>
+                <th className="py-3 px-3 font-semibold">Preferencias</th>
                 <th className="py-3 px-3 font-semibold text-right">
                   Histórico
                 </th>
@@ -287,7 +407,7 @@ export function ClientsTab() {
                         </p>
                       )}
                     </td>
-                    <td className="py-4 px-3 hidden md:table-cell max-w-[220px]">
+                    <td className="py-4 px-3 max-w-[220px]">
                       {hasRealDietary ? (
                         <span className="inline-block px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200/80 text-amber-800 text-xs font-medium">
                           {cli.dietaryNotes}

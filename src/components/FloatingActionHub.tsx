@@ -295,7 +295,7 @@ export function FloatingActionHub() {
 
       {/* Persistent Floating Dock (+ Button & Contextual White Filter Button) */}
       <div
-        className={`fixed bottom-20 right-5 lg:bottom-7 lg:right-auto lg:left-[calc(50%+8rem)] lg:-translate-x-1/2 z-[45] flex flex-col items-end lg:items-center pointer-events-none ${
+        className={`fixed bottom-[calc(5.15rem+env(safe-area-inset-bottom,0px))] right-4 lg:bottom-7 lg:right-auto lg:left-[calc(50%+8rem)] lg:-translate-x-1/2 z-[45] flex flex-col items-end lg:items-center pointer-events-none ${
           dockHidden
             ? "opacity-0 scale-90 translate-y-2 transition-all duration-150 ease-out"
             : "opacity-100 scale-100 translate-y-0 transition-all duration-300 ease-out"
@@ -303,13 +303,16 @@ export function FloatingActionHub() {
       >
         {/* ================= ADD MENU: Floating White Pills (2 Cols by Area) + Contextual Vertical Stack ================= */}
         <div
-          className={`mb-4 w-[calc(100vw-2.5rem)] max-w-[480px] lg:w-[580px] xl:w-[640px] lg:max-w-[calc(100vw-19rem)] flex flex-col items-end lg:items-center gap-4 pointer-events-none ${
-            filterOpen || activeModal !== null ? "hidden" : ""
-          }`}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setOpenMenu("none");
+          }}
+          className={`mb-3.5 w-[calc(100vw-2rem)] max-w-[460px] lg:w-[580px] xl:w-[640px] lg:max-w-[calc(100vw-19rem)] max-h-[calc(100dvh-11.5rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] lg:max-h-none overflow-y-auto lg:overflow-visible no-scrollbar overscroll-contain py-1 flex flex-col items-end lg:items-center gap-3 lg:gap-4 ${
+            menuOpen && !dockHidden ? "pointer-events-auto" : "pointer-events-none"
+          } ${filterOpen || activeModal !== null ? "hidden" : ""}`}
         >
           {/* 1. General Actions — Classic Floating White Pills in 2 Wide Columns Separated by Area */}
           {generalSections.length > 0 && (
-            <div className="w-full space-y-3.5">
+            <div className="w-full space-y-3 lg:space-y-3.5">
               {generalSections.map((sec, sIdx) => {
                 const reverseSecIdx = generalSections.length - 1 - sIdx;
                 const baseDelay = menuOpen
@@ -317,7 +320,7 @@ export function FloatingActionHub() {
                   : sIdx * 18;
 
                 return (
-                  <div key={sec.id} className="space-y-2">
+                  <div key={sec.id} className="space-y-1.5 lg:space-y-2">
                     {/* Floating Area Label */}
                     <div
                       style={{ transitionDelay: `${baseDelay}ms` }}
@@ -327,14 +330,14 @@ export function FloatingActionHub() {
                           : "opacity-0 translate-y-3"
                       }`}
                     >
-                      <span className="text-[11px] font-semibold uppercase tracking-wider text-white/95 drop-shadow-[0_1px_3px_rgba(15,23,42,0.7)] whitespace-nowrap">
+                      <span className="text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-white/95 drop-shadow-[0_1px_3px_rgba(15,23,42,0.7)] whitespace-nowrap">
                         {sec.title}
                       </span>
                       <span className="h-px flex-1 bg-white/30 rounded-full" />
                     </div>
 
                     {/* 2-Column Floating White Pills */}
-                    <div className="grid grid-cols-2 gap-2.5">
+                    <div className="grid grid-cols-2 gap-2 sm:gap-2.5">
                       {sec.actions.map((action, aIdx) => {
                         const Icon = action.icon;
                         const itemDelay = menuOpen
@@ -350,13 +353,13 @@ export function FloatingActionHub() {
                               setActiveModal(action.id);
                             }}
                             style={{ transitionDelay: `${itemDelay}ms` }}
-                            className={`cursor-pointer group w-full flex items-center justify-between gap-2 pl-4 pr-2.5 h-11 sm:h-12 rounded-full bg-white text-slate-800 border border-slate-200/90 shadow-lg shadow-slate-900/15 hover:bg-slate-50 hover:border-slate-300 hover:-translate-y-0.5 hover:shadow-xl active:scale-95 transition-all duration-250 ease-out ${
+                            className={`cursor-pointer group w-full flex items-center justify-between gap-1.5 sm:gap-2 pl-3.5 sm:pl-4 pr-2 sm:pr-2.5 h-10 sm:h-12 rounded-full bg-white text-slate-800 border border-slate-200/90 shadow-lg shadow-slate-900/15 hover:bg-slate-50 hover:border-slate-300 hover:-translate-y-0.5 hover:shadow-xl active:scale-95 transition-all duration-250 ease-out ${
                               menuOpen && !dockHidden
                                 ? "opacity-100 translate-y-0 scale-100 pointer-events-auto"
                                 : "opacity-0 translate-y-4 scale-95 pointer-events-none"
                             }`}
                           >
-                            <span className="text-xs sm:text-[13px] font-medium text-slate-800 truncate">
+                            <span className="text-[12px] sm:text-[13px] font-medium text-slate-800 truncate">
                               {action.label}
                             </span>
                             <span className="h-7 w-7 sm:h-8 sm:w-8 rounded-full bg-slate-100 text-slate-600 group-hover:bg-indigo-50 group-hover:text-indigo-600 flex items-center justify-center shrink-0 transition-colors">
@@ -372,8 +375,8 @@ export function FloatingActionHub() {
             </div>
           )}
 
-          {/* 2. Contextual Priority Actions — Vertical Stack in Black with Exact Same Dimensions & Aesthetic */}
-          <div className="w-full flex flex-col items-end lg:items-center gap-2.5">
+          {/* 2. Contextual Priority Actions — Vertical Stack in Black */}
+          <div className="w-full flex flex-col items-end lg:items-center gap-2 lg:gap-2.5">
             {contextualActions.map((action, idx) => {
               const Icon = action.icon;
               const reverseIdx = contextualActions.length - 1 - idx;
@@ -388,7 +391,7 @@ export function FloatingActionHub() {
                     setActiveModal(action.id);
                   }}
                   style={{ transitionDelay: `${delayMs}ms` }}
-                  className={`cursor-pointer group w-[calc(50%-0.3125rem)] flex items-center justify-between gap-2 pl-4 pr-2.5 h-11 sm:h-12 rounded-full bg-slate-900 text-white border border-slate-800 shadow-lg shadow-slate-900/25 hover:bg-slate-800 hover:border-slate-700 hover:-translate-y-0.5 hover:shadow-xl active:scale-95 transition-all duration-250 ease-out ${
+                  className={`cursor-pointer group w-[min(248px,76%)] sm:w-[calc(50%-0.3125rem)] flex items-center justify-between gap-2 pl-4 pr-2.5 h-11 sm:h-12 rounded-full bg-slate-900 text-white border border-slate-800 shadow-lg shadow-slate-900/25 hover:bg-slate-800 hover:border-slate-700 hover:-translate-y-0.5 hover:shadow-xl active:scale-95 transition-all duration-250 ease-out ${
                     menuOpen && !dockHidden
                       ? "opacity-100 translate-y-0 scale-100 pointer-events-auto"
                       : "opacity-0 translate-y-4 scale-95 pointer-events-none"
@@ -396,7 +399,7 @@ export function FloatingActionHub() {
                 >
                   <span className="flex items-center gap-2 min-w-0">
                     <span className="h-1.5 w-1.5 rounded-full bg-indigo-400 shrink-0" />
-                    <span className="text-xs sm:text-[13px] font-medium text-white truncate">
+                    <span className="text-[13px] font-medium text-white truncate">
                       {action.label}
                     </span>
                   </span>
@@ -412,7 +415,10 @@ export function FloatingActionHub() {
         {/* ================= FILTER MENU: Vertical Stack with Color Dots ================= */}
         {filterConfig && (
           <div
-            className={`mb-4 flex flex-col items-end lg:items-center gap-2.5 transition-all duration-300 ${
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setOpenMenu("none");
+            }}
+            className={`mb-3.5 max-h-[calc(100dvh-11.5rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] lg:max-h-none overflow-y-auto lg:overflow-visible no-scrollbar overscroll-contain py-1 flex flex-col items-end lg:items-center gap-2 lg:gap-2.5 transition-all duration-300 ${
               filterOpen && !dockHidden
                 ? "pointer-events-auto"
                 : "pointer-events-none"
@@ -432,7 +438,7 @@ export function FloatingActionHub() {
                     setOpenMenu("none");
                   }}
                   style={{ transitionDelay: `${delayMs}ms` }}
-                  className={`cursor-pointer flex items-center gap-2.5 pl-3.5 pr-3 h-11 rounded-full border shadow-lg transition-all duration-200 ease-out hover:-translate-y-0.5 active:scale-95 ${
+                  className={`cursor-pointer flex items-center gap-2.5 pl-3.5 pr-3 h-10 sm:h-11 rounded-full border shadow-lg shrink-0 transition-all duration-200 ease-out hover:-translate-y-0.5 active:scale-95 ${
                     isSelected
                       ? "bg-slate-900 text-white border-slate-800 shadow-slate-900/25"
                       : "bg-white text-slate-800 border-slate-200/90 shadow-slate-900/10 hover:bg-slate-50"
@@ -476,12 +482,12 @@ export function FloatingActionHub() {
             className={`relative flex items-center justify-center transition-all duration-300 ease-out ${
               filterOpen
                 ? "w-0 opacity-0 scale-0 pointer-events-none overflow-hidden"
-                : "w-16 lg:w-[72px] opacity-100 scale-100"
+                : "w-14 lg:w-[72px] opacity-100 scale-100"
             }`}
           >
             <div
               aria-hidden="true"
-              className={`pointer-events-none absolute -inset-7 lg:-inset-10 rounded-full blur-2xl transition-all duration-300 ${
+              className={`pointer-events-none absolute -inset-6 lg:-inset-10 rounded-full blur-2xl transition-all duration-300 ${
                 menuOpen ? "opacity-100 scale-110" : "opacity-85 scale-100"
               }`}
               style={{
@@ -498,14 +504,14 @@ export function FloatingActionHub() {
                 menuOpen ? "Cerrar menú rápido" : "Añadir cualquier cosa"
               }
               aria-expanded={menuOpen}
-              className={`cursor-pointer relative h-16 w-16 lg:h-[72px] lg:w-[72px] rounded-full text-white shadow-2xl ring-1 ring-white/20 flex items-center justify-center transition-all duration-300 ease-out hover:scale-105 active:scale-95 shrink-0 ${
+              className={`cursor-pointer relative h-14 w-14 lg:h-[72px] lg:w-[72px] rounded-full text-white shadow-2xl ring-1 ring-white/20 flex items-center justify-center transition-all duration-300 ease-out hover:scale-105 active:scale-95 shrink-0 ${
                 menuOpen
                   ? "bg-indigo-600 shadow-indigo-600/35"
                   : "bg-slate-900 shadow-slate-900/35 hover:bg-slate-800"
               }`}
             >
               <Plus
-                className={`h-7 w-7 lg:h-8 lg:w-8 stroke-[2.25] transition-transform duration-300 ease-out ${
+                className={`h-6 w-6 lg:h-8 lg:w-8 stroke-[2.25] transition-transform duration-300 ease-out ${
                   menuOpen ? "rotate-45" : "rotate-0"
                 }`}
               />
@@ -515,7 +521,7 @@ export function FloatingActionHub() {
           {filterConfig && (
             <div
               className={`transition-all duration-300 ease-out ${
-                anyOverlayOpen ? "w-0" : "w-3.5"
+                anyOverlayOpen ? "w-0" : "w-2.5 lg:w-3.5"
               }`}
             />
           )}
@@ -526,12 +532,12 @@ export function FloatingActionHub() {
               className={`relative flex items-center justify-center transition-all duration-300 ease-out ${
                 menuOpen
                   ? "w-0 opacity-0 scale-0 pointer-events-none overflow-hidden"
-                  : "w-14 lg:w-16 opacity-100 scale-100"
+                  : "w-12 lg:w-16 opacity-100 scale-100"
               }`}
             >
               <div
                 aria-hidden="true"
-                className={`pointer-events-none absolute -inset-5 lg:-inset-8 rounded-full blur-xl transition-all duration-300 ${
+                className={`pointer-events-none absolute -inset-4 lg:-inset-8 rounded-full blur-xl transition-all duration-300 ${
                   filterOpen ? "opacity-95 scale-110" : "opacity-75 scale-100"
                 }`}
                 style={{
@@ -548,19 +554,19 @@ export function FloatingActionHub() {
                 }
                 aria-label={filterConfig.title}
                 aria-expanded={filterOpen}
-                className={`cursor-pointer relative h-14 w-14 lg:h-16 lg:w-16 rounded-full border shadow-xl flex items-center justify-center transition-all duration-300 ease-out hover:scale-105 active:scale-95 shrink-0 ${
+                className={`cursor-pointer relative h-12 w-12 lg:h-16 lg:w-16 rounded-full border shadow-xl flex items-center justify-center transition-all duration-300 ease-out hover:scale-105 active:scale-95 shrink-0 ${
                   filterOpen
                     ? "bg-indigo-600 text-white border-indigo-500 shadow-indigo-600/30"
                     : "bg-white text-slate-800 border-slate-200/90 shadow-slate-900/15 hover:bg-slate-50"
                 }`}
               >
                 {filterOpen ? (
-                  <X className="h-6 w-6 stroke-[2.25]" />
+                  <X className="h-5 w-5 lg:h-6 lg:w-6 stroke-[2.25]" />
                 ) : (
                   <SlidersHorizontal className="h-5 w-5 lg:h-6 lg:w-6 stroke-[2]" />
                 )}
                 {!filterOpen && filterConfig.value !== "all" && (
-                  <span className="absolute top-2.5 right-2.5 h-2.5 w-2.5 rounded-full bg-indigo-600 ring-2 ring-white" />
+                  <span className="absolute top-2 right-2 lg:top-2.5 lg:right-2.5 h-2.5 w-2.5 rounded-full bg-indigo-600 ring-2 ring-white" />
                 )}
               </button>
             </div>

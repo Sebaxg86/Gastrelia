@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   X,
   ArrowLeft,
@@ -406,7 +407,7 @@ export function QuickActionModals({
     return Math.max(0, Number((curRem - amt).toFixed(2)));
   }, [selectedPayOrder, payAmount]);
 
-  if (!renderedModal) return null;
+  if (!renderedModal || typeof document === "undefined") return null;
 
   const meta = MODAL_META[renderedModal];
   const HeaderIcon =
@@ -423,9 +424,9 @@ export function QuickActionModals({
     }, 650);
   };
 
-  // Exact same design tokens as OrderFormModal
+  // Touch-friendly on iPhone 14, compact on desktop
   const inputClass =
-    "w-full h-9 rounded-lg border border-slate-200 bg-slate-50/80 px-3 text-xs text-slate-900 placeholder:text-slate-400 hover:border-slate-300 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 transition-all duration-150";
+    "w-full h-10 sm:h-9 rounded-xl sm:rounded-lg border border-slate-200 bg-slate-50/80 px-3 text-sm sm:text-xs text-slate-900 placeholder:text-slate-400 hover:border-slate-300 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 transition-all duration-150";
   const labelClass =
     "block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1";
   const cardClass =
@@ -435,7 +436,7 @@ export function QuickActionModals({
   const ctaClass =
     "cursor-pointer h-11 px-6 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 hover:shadow-md active:scale-[0.97] transition-all duration-150 shadow-sm shrink-0";
 
-  return (
+  return createPortal(
     <div
       onClick={onClose}
       className={`fixed inset-0 lg:pl-64 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 backdrop-blur-md bg-slate-950/35 ${
@@ -446,10 +447,13 @@ export function QuickActionModals({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className={`w-full sm:max-w-lg max-h-[86vh] sm:max-h-[84vh] rounded-t-3xl sm:rounded-2xl bg-white border border-slate-200/90 shadow-2xl overflow-hidden flex flex-col ${
+        className={`w-full sm:max-w-lg max-h-[92dvh] sm:max-h-[85dvh] rounded-t-3xl sm:rounded-2xl bg-white border border-slate-200/90 shadow-2xl overflow-hidden flex flex-col ${
           isClosing ? "modal-card-out" : "modal-card-in"
         }`}
       >
+        <div className="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0 bg-white">
+          <div className="h-1 w-10 rounded-full bg-slate-300/80" />
+        </div>
         {/* ================= Pinned Header (identical to OrderFormModal) ================= */}
         <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0 bg-white">
           <div className="flex items-center gap-3 min-w-0">
@@ -2126,6 +2130,7 @@ export function QuickActionModals({
           </form>
         )}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

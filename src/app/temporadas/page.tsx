@@ -252,6 +252,9 @@ export default function TemporadasPage() {
                     isCurrent ? "bg-indigo-600" : statusStyle.bar
                   }`}
                 />
+                <div className="sm:hidden flex justify-center pt-2 pb-0 shrink-0 bg-white">
+                  <div className="h-1 w-10 rounded-full bg-slate-300/80" />
+                </div>
 
                 {/* Pinned Header */}
                 <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0 bg-white">
@@ -366,7 +369,7 @@ export default function TemporadasPage() {
                         <p className="text-[11px] font-medium text-slate-400">
                           Ingresos
                         </p>
-                        <p className="text-base sm:text-lg font-bold text-indigo-600 tabular-nums mt-0.5">
+                        <p className="text-sm sm:text-lg font-bold text-indigo-600 tabular-nums mt-0.5 truncate">
                           {formatMXN(summary.totalIncome)}
                         </p>
                       </div>
@@ -374,7 +377,7 @@ export default function TemporadasPage() {
                         <p className="text-[11px] font-medium text-slate-400">
                           Egresos
                         </p>
-                        <p className="text-base sm:text-lg font-bold text-slate-900 tabular-nums mt-0.5">
+                        <p className="text-sm sm:text-lg font-bold text-slate-900 tabular-nums mt-0.5 truncate">
                           {formatMXN(summary.totalExpenses)}
                         </p>
                       </div>
@@ -383,7 +386,7 @@ export default function TemporadasPage() {
                           Ganancia
                         </p>
                         <p
-                          className={`text-base sm:text-lg font-bold tabular-nums mt-0.5 ${
+                          className={`text-sm sm:text-lg font-bold tabular-nums mt-0.5 truncate ${
                             isLoss ? "text-rose-600" : "text-emerald-600"
                           }`}
                         >
@@ -560,7 +563,7 @@ export default function TemporadasPage() {
         {/* Clean Header (No top + button) */}
         <div className="flex items-center justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
               Temporadas
             </h1>
             <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-xs font-semibold tabular-nums">
@@ -657,24 +660,24 @@ export default function TemporadasPage() {
             /* ================= TAB 1: ANÁLISIS COMPARATIVO ================= */
             <>
               {/* Clean 3-Card Cumulative Totals Strip */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-3.5">
                 <div className="rounded-2xl bg-white border border-slate-200/85 p-4 shadow-xs">
                   <p className="text-xs font-semibold text-slate-400">
-                    Ingresos acumulados
+                    Ingresos
                   </p>
-                  <p className="text-xl sm:text-2xl font-bold text-indigo-600 tabular-nums mt-1">
+                  <p className="text-lg sm:text-2xl font-bold text-indigo-600 tabular-nums mt-1 truncate">
                     {formatMXN(compareStats.totalIncome)}
                   </p>
                 </div>
                 <div className="rounded-2xl bg-white border border-slate-200/85 p-4 shadow-xs">
                   <p className="text-xs font-semibold text-slate-400">
-                    Egresos acumulados
+                    Egresos
                   </p>
-                  <p className="text-xl sm:text-2xl font-bold text-slate-900 tabular-nums mt-1">
+                  <p className="text-lg sm:text-2xl font-bold text-slate-900 tabular-nums mt-1 truncate">
                     {formatMXN(compareStats.totalExpenses)}
                   </p>
                 </div>
-                <div className="rounded-2xl bg-white border border-slate-200/85 p-4 shadow-xs">
+                <div className="col-span-2 sm:col-span-1 rounded-2xl bg-white border border-slate-200/85 p-4 shadow-xs">
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-xs font-semibold text-slate-400">
                       Ganancia neta
@@ -711,7 +714,7 @@ export default function TemporadasPage() {
               {/* Comparativa Gráfica entre Temporadas */}
               <section className="rounded-2xl bg-white border border-slate-200/85 shadow-xs overflow-hidden">
                 {/* Header + Interactive Metric Switcher */}
-                <div className="px-5 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="px-4 sm:px-5 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <h2 className="text-base font-bold text-slate-900">
                       Comparativa entre temporadas
@@ -722,7 +725,7 @@ export default function TemporadasPage() {
                   </div>
 
                   {/* Clean Segmented Metric Pills */}
-                  <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 border border-slate-200/70 self-start sm:self-auto">
+                  <div className="grid grid-cols-4 sm:inline-flex items-center p-1 rounded-xl bg-slate-100 border border-slate-200/70 w-full sm:w-auto">
                     {(
                       [
                         { id: "summary", label: "Resumen" },
@@ -735,7 +738,7 @@ export default function TemporadasPage() {
                         key={tab.id}
                         type="button"
                         onClick={() => setCompareMetric(tab.id)}
-                        className={`cursor-pointer h-8 px-3 rounded-lg text-xs font-semibold transition-all ${
+                        className={`cursor-pointer h-8 px-1.5 sm:px-3 rounded-lg text-[11px] sm:text-xs font-semibold transition-all text-center truncate ${
                           compareMetric === tab.id
                             ? "bg-white text-slate-900 shadow-2xs"
                             : "text-slate-500 hover:text-slate-800"
@@ -762,7 +765,7 @@ export default function TemporadasPage() {
                 )}
 
                 {/* Animated Comparison Rows */}
-                <div className="p-5 space-y-4">
+                <div className="p-4 sm:p-5 space-y-3.5 sm:space-y-4">
                   {chartRows.map((row) => {
                     const { season, summary } = row;
                     const isBest = compareStats.bestProfitId === season.id;
@@ -871,12 +874,12 @@ export default function TemporadasPage() {
                                   className="h-full rounded-full bg-indigo-600 transition-all duration-500 ease-out"
                                 />
                               </div>
-                              <span className="w-24 text-right text-xs font-semibold text-slate-600 tabular-nums shrink-0">
+                              <span className="w-20 sm:w-24 text-right text-xs font-semibold text-slate-600 tabular-nums shrink-0">
                                 {formatMXN(summary.totalIncome)}
                               </span>
                             </div>
 
-                            <div className="flex items-center gap-3">
+                            <div className="flex items-center gap-2.5 sm:gap-3">
                               <div className="flex-1 h-2.5 rounded-full bg-slate-100 overflow-hidden">
                                 <div
                                   style={{
@@ -891,7 +894,7 @@ export default function TemporadasPage() {
                                   }`}
                                 />
                               </div>
-                              <span className="w-24 text-right text-xs font-medium text-slate-400 tabular-nums shrink-0">
+                              <span className="w-20 sm:w-24 text-right text-xs font-medium text-slate-400 tabular-nums shrink-0">
                                 {formatMXN(summary.totalExpenses)}
                               </span>
                             </div>
@@ -1104,7 +1107,7 @@ export default function TemporadasPage() {
                                 onClick={() =>
                                   updateSeason(season.id, { status: opt.value })
                                 }
-                                className={`cursor-pointer h-8 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 active:scale-95 transition-all ${
+                                className={`cursor-pointer h-9 sm:h-8 px-1 rounded-lg text-[11px] sm:text-xs font-semibold inline-flex items-center justify-center gap-1 sm:gap-1.5 active:scale-95 transition-all ${
                                   selected
                                     ? opt.value === "active"
                                       ? "bg-emerald-600 text-white shadow-2xs"
@@ -1114,8 +1117,8 @@ export default function TemporadasPage() {
                                     : "text-slate-500 hover:text-slate-800 hover:bg-white/60"
                                 }`}
                               >
-                                <Icon className="h-3.5 w-3.5" />
-                                {opt.label}
+                                <Icon className="h-3.5 w-3.5 shrink-0" />
+                                <span className="truncate">{opt.label}</span>
                               </button>
                             );
                           })}

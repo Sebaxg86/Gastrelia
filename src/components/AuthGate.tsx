@@ -80,7 +80,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   // Unauthenticated -> Show flagship Google Sign-In screen
   if (!user) {
     return (
-      <div className="min-h-dvh relative overflow-hidden bg-slate-50 flex items-center justify-center p-5 sm:p-8">
+      <div className="min-h-dvh relative overflow-hidden bg-slate-50 flex items-center justify-center px-4 py-6 sm:p-8 pt-safe pb-safe">
         {/* Subtle Ambient Glow */}
         <div
           aria-hidden="true"
@@ -94,7 +94,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
         <div className="relative z-10 w-full max-w-md rounded-3xl bg-white border border-slate-200/90 shadow-2xl shadow-slate-900/8 overflow-hidden page-enter">
           <div className="h-1.5 w-full bg-indigo-600" />
 
-          <div className="p-7 sm:p-9 space-y-6">
+          <div className="p-6 sm:p-9 space-y-5 sm:space-y-6">
             {/* Brand Identity */}
             <div className="text-center space-y-3">
               <GastreliaLogo className="h-16 w-16 mx-auto shadow-lg shadow-slate-900/15 rounded-[18px]" />

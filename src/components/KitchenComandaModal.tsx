@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   X,
   Flame,
@@ -125,7 +126,7 @@ export function KitchenComandaModal({
     [activeBlock]
   );
 
-  if (!renderedOrder) return null;
+  if (!renderedOrder || typeof document === "undefined") return null;
 
   const client = clients.find((c) => c.id === renderedOrder.clientId);
   const stage = renderedOrder.kitchenStage;
@@ -148,10 +149,10 @@ export function KitchenComandaModal({
   const tabIndex =
     activeTab === "ingredients" ? 0 : activeTab === "steps" ? 1 : 2;
 
-  return (
+  return createPortal(
     <div
       onClick={onClose}
-      className={`fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 backdrop-blur-xl bg-slate-950/45 ${
+      className={`fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-6 backdrop-blur-xl bg-slate-950/45 ${
         isClosing
           ? "modal-backdrop-out pointer-events-none"
           : "modal-backdrop-in pointer-events-auto"
@@ -159,7 +160,7 @@ export function KitchenComandaModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className={`w-full max-w-4xl h-[90dvh] sm:h-[86dvh] max-h-[840px] rounded-3xl bg-white border border-slate-200/90 shadow-2xl overflow-hidden flex flex-col ${
+        className={`w-full max-w-4xl h-[93dvh] sm:h-[86dvh] sm:max-h-[840px] rounded-t-3xl sm:rounded-3xl bg-white border border-slate-200/90 shadow-2xl overflow-hidden flex flex-col ${
           isClosing ? "modal-card-out" : "modal-card-in"
         }`}
       >
@@ -169,9 +170,12 @@ export function KitchenComandaModal({
             stageMeta ? stageMeta.barClass : "bg-slate-900"
           }`}
         />
+        <div className="sm:hidden flex justify-center pt-2 pb-0 shrink-0 bg-white">
+          <div className="h-1 w-10 rounded-full bg-slate-300/80" />
+        </div>
 
         {/* ================= CALM, SPACIOUS HEADER ================= */}
-        <header className="px-5 sm:px-7 pt-5 pb-4 border-b border-slate-100 bg-white shrink-0 space-y-4">
+        <header className="px-4 sm:px-7 pt-3 sm:pt-5 pb-3.5 sm:pb-4 border-b border-slate-100 bg-white shrink-0 space-y-3 sm:space-y-4">
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0 space-y-1">
               <div className="flex items-center gap-2.5 flex-wrap">
@@ -258,14 +262,14 @@ export function KitchenComandaModal({
             <button
               type="button"
               onClick={() => setActiveTab("ingredients")}
-              className={`cursor-pointer relative z-10 h-9 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors ${
+              className={`cursor-pointer relative z-10 h-9 px-1 rounded-lg text-[12px] sm:text-sm font-semibold inline-flex items-center justify-center gap-1 sm:gap-1.5 transition-colors ${
                 activeTab === "ingredients"
                   ? "text-slate-900"
                   : "text-slate-500 hover:text-slate-800"
               }`}
             >
-              <ListChecks className="h-4 w-4 text-indigo-600 shrink-0" />
-              <span>Ingredientes</span>
+              <ListChecks className="hidden sm:block h-4 w-4 text-indigo-600 shrink-0" />
+              <span className="truncate">Ingredientes</span>
               {activeIngTotal > 0 && (
                 <span className="text-[11px] text-slate-400 tabular-nums hidden sm:inline">
                   {activeIngChecked}/{activeIngTotal}
@@ -275,26 +279,26 @@ export function KitchenComandaModal({
             <button
               type="button"
               onClick={() => setActiveTab("steps")}
-              className={`cursor-pointer relative z-10 h-9 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors ${
+              className={`cursor-pointer relative z-10 h-9 px-1 rounded-lg text-[12px] sm:text-sm font-semibold inline-flex items-center justify-center gap-1 sm:gap-1.5 transition-colors ${
                 activeTab === "steps"
                   ? "text-slate-900"
                   : "text-slate-500 hover:text-slate-800"
               }`}
             >
-              <BookOpen className="h-4 w-4 text-indigo-600 shrink-0" />
-              <span>Preparación</span>
+              <BookOpen className="hidden sm:block h-4 w-4 text-indigo-600 shrink-0" />
+              <span className="truncate">Preparación</span>
             </button>
             <button
               type="button"
               onClick={() => setActiveTab("details")}
-              className={`cursor-pointer relative z-10 h-9 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors ${
+              className={`cursor-pointer relative z-10 h-9 px-1 rounded-lg text-[12px] sm:text-sm font-semibold inline-flex items-center justify-center gap-1 sm:gap-1.5 transition-colors ${
                 activeTab === "details"
                   ? "text-slate-900"
                   : "text-slate-500 hover:text-slate-800"
               }`}
             >
-              <FileText className="h-4 w-4 text-indigo-600 shrink-0" />
-              <span>Detalles</span>
+              <FileText className="hidden sm:block h-4 w-4 text-indigo-600 shrink-0" />
+              <span className="truncate">Detalles</span>
               {hasAlerts && (
                 <span className="h-2 w-2 rounded-full bg-amber-500 shrink-0" />
               )}
@@ -659,18 +663,18 @@ export function KitchenComandaModal({
                       key={st}
                       type="button"
                       onClick={() => onMoveStage(renderedOrder.id, st)}
-                      className={`cursor-pointer flex-1 sm:flex-none h-10 px-4 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-2 active:scale-95 transition-all duration-150 ${
+                      className={`cursor-pointer flex-1 sm:flex-none h-10 px-2.5 sm:px-4 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1.5 sm:gap-2 active:scale-95 transition-all duration-150 ${
                         active
                           ? meta.activePillClass
                           : "bg-white text-slate-600 border-slate-200 hover:bg-slate-100 hover:text-slate-900"
                       }`}
                     >
                       <span
-                        className={`h-2 w-2 rounded-full ${
+                        className={`h-2 w-2 rounded-full shrink-0 ${
                           active ? "bg-white" : meta.dotClass
                         }`}
                       />
-                      {meta.shortLabel}
+                      <span className="truncate">{meta.shortLabel}</span>
                     </button>
                   );
                 })}
@@ -726,6 +730,7 @@ export function KitchenComandaModal({
           )}
         </footer>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

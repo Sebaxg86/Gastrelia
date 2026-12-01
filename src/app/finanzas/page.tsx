@@ -412,7 +412,7 @@ export default function FinanzasPage() {
     return (
       <div
         key={ord.id}
-        className="px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5 hover:bg-slate-50/70 transition-colors"
+        className="px-4 sm:px-5 py-3.5 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/70 transition-colors"
       >
         <div className="min-w-0 flex-1 space-y-2">
           <div className="flex items-center gap-2 flex-wrap">
@@ -432,8 +432,8 @@ export default function FinanzasPage() {
           </div>
 
           {/* Payment Progress Bar */}
-          <div className="flex items-center gap-3 max-w-md">
-            <div className="flex-1 h-1.5 rounded-full bg-slate-100 overflow-hidden">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-3 max-w-md">
+            <div className="w-full sm:flex-1 h-1.5 rounded-full bg-slate-100 overflow-hidden">
               <div
                 style={{ width: `${pay.pct}%` }}
                 className={`h-full rounded-full transition-all duration-300 ${
@@ -502,6 +502,9 @@ export default function FinanzasPage() {
                 }`}
               >
                 <div className="h-1.5 w-full bg-emerald-500" />
+                <div className="sm:hidden flex justify-center pt-2 pb-0 bg-white">
+                  <div className="h-1 w-10 rounded-full bg-slate-300/80" />
+                </div>
                 <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
                   <div className="min-w-0">
                     <h2 className="text-base font-bold text-slate-900 truncate">
@@ -655,6 +658,9 @@ export default function FinanzasPage() {
                       : "bg-rose-500"
                   }`}
                 />
+                <div className="sm:hidden flex justify-center pt-2 pb-0 shrink-0 bg-white">
+                  <div className="h-1 w-10 rounded-full bg-slate-300/80" />
+                </div>
 
                 <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0">
                   <div className="min-w-0">
@@ -825,13 +831,13 @@ export default function FinanzasPage() {
     <div className="space-y-4 min-w-0">
       <StickyPageHeader>
         {/* Clean Header (No top + button — handled by contextual + FAB!) */}
-        <div className="flex items-center justify-between gap-3 flex-wrap">
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+        <div className="flex items-center justify-between gap-2.5 flex-wrap">
+          <div className="flex items-center gap-2 flex-wrap">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
               Finanzas
             </h1>
             {activeSeason && (
-              <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-xs font-semibold">
+              <span className="hidden sm:inline-flex px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-xs font-semibold">
                 {activeSeason.name}
               </span>
             )}
@@ -861,14 +867,14 @@ export default function FinanzasPage() {
           <button
             type="button"
             onClick={() => switchTab("summary")}
-            className={`cursor-pointer relative z-10 h-10 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors duration-200 ${
+            className={`cursor-pointer relative z-10 h-10 px-1.5 rounded-lg text-[12px] sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors duration-200 ${
               tab === "summary"
                 ? "text-slate-900"
                 : "text-slate-500 hover:text-slate-800"
             }`}
           >
             <TrendingUp
-              className={`h-4 w-4 shrink-0 ${
+              className={`hidden sm:block h-4 w-4 shrink-0 ${
                 tab === "summary" ? "text-indigo-600" : "text-slate-400"
               }`}
             />
@@ -877,14 +883,14 @@ export default function FinanzasPage() {
           <button
             type="button"
             onClick={() => switchTab("receivables")}
-            className={`cursor-pointer relative z-10 h-10 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors duration-200 ${
+            className={`cursor-pointer relative z-10 h-10 px-1.5 rounded-lg text-[12px] sm:text-sm font-semibold inline-flex items-center justify-center gap-1 sm:gap-1.5 transition-colors duration-200 ${
               tab === "receivables"
                 ? "text-slate-900"
                 : "text-slate-500 hover:text-slate-800"
             }`}
           >
             <Clock
-              className={`h-4 w-4 shrink-0 ${
+              className={`hidden sm:block h-4 w-4 shrink-0 ${
                 tab === "receivables"
                   ? "text-amber-500"
                   : totalReceivableCount > 0
@@ -895,7 +901,7 @@ export default function FinanzasPage() {
             <span className="truncate">Por cobrar</span>
             {totalReceivableCount > 0 && (
               <span
-                className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums ${
+                className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums shrink-0 ${
                   (summary?.deliveredUnpaidCount ?? 0) > 0
                     ? "bg-amber-100 text-amber-800"
                     : tab === "receivables"
@@ -910,14 +916,14 @@ export default function FinanzasPage() {
           <button
             type="button"
             onClick={() => switchTab("ledger")}
-            className={`cursor-pointer relative z-10 h-10 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors duration-200 ${
+            className={`cursor-pointer relative z-10 h-10 px-1.5 rounded-lg text-[12px] sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors duration-200 ${
               tab === "ledger"
                 ? "text-slate-900"
                 : "text-slate-500 hover:text-slate-800"
             }`}
           >
             <Receipt
-              className={`h-4 w-4 shrink-0 ${
+              className={`hidden sm:block h-4 w-4 shrink-0 ${
                 tab === "ledger" ? "text-emerald-600" : "text-slate-400"
               }`}
             />
@@ -991,7 +997,7 @@ export default function FinanzasPage() {
                       className="h-full bg-slate-600 transition-all duration-500 ease-out"
                     />
                   </div>
-                  <div className="flex items-center justify-between text-xs font-medium text-slate-400 tabular-nums">
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs font-medium text-slate-400 tabular-nums">
                     <span>
                       Egresos {expenseRatioPct}% ({formatMXN(summary.totalExpenses)})
                     </span>
@@ -1033,22 +1039,22 @@ export default function FinanzasPage() {
             )}
 
             {/* 3 Clean Financial Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-3.5">
               <button
                 type="button"
                 onClick={() => {
                   setLedgerFilter("income");
                   switchTab("ledger");
                 }}
-                className="cursor-pointer text-left rounded-2xl bg-white border border-slate-200/85 p-5 shadow-xs hover:-translate-y-0.5 hover:shadow-md hover:border-slate-300 transition-all"
+                className="cursor-pointer text-left rounded-2xl bg-white border border-slate-200/85 p-4 sm:p-5 shadow-xs hover:-translate-y-0.5 hover:shadow-md hover:border-slate-300 transition-all"
               >
                 <p className="text-xs font-semibold text-slate-400">
                   Ingresos cobrados
                 </p>
-                <p className="text-2xl font-bold text-emerald-600 tabular-nums mt-1">
+                <p className="text-lg sm:text-2xl font-bold text-emerald-600 tabular-nums mt-1 truncate">
                   {formatMXN(summary.totalIncome)}
                 </p>
-                <p className="text-xs text-slate-500 mt-1.5 tabular-nums">
+                <p className="text-[11px] sm:text-xs text-slate-500 mt-1.5 tabular-nums truncate">
                   Pedidos {formatMXN(summary.orderPaymentsIncome)}
                   {summary.manualIncome > 0
                     ? ` · Extras ${formatMXN(summary.manualIncome)}`
@@ -1059,16 +1065,16 @@ export default function FinanzasPage() {
               <button
                 type="button"
                 onClick={() => switchTab("receivables")}
-                className="cursor-pointer text-left rounded-2xl bg-white border border-slate-200/85 p-5 shadow-xs hover:-translate-y-0.5 hover:shadow-md hover:border-slate-300 transition-all"
+                className="cursor-pointer text-left rounded-2xl bg-white border border-slate-200/85 p-4 sm:p-5 shadow-xs hover:-translate-y-0.5 hover:shadow-md hover:border-slate-300 transition-all"
               >
                 <p className="text-xs font-semibold text-slate-400">
                   Por cobrar ({totalReceivableCount})
                 </p>
-                <p className="text-2xl font-bold text-indigo-600 tabular-nums mt-1">
+                <p className="text-lg sm:text-2xl font-bold text-indigo-600 tabular-nums mt-1 truncate">
                   {formatMXN(summary.pendingReceivable)}
                 </p>
-                <p className="text-xs text-slate-500 mt-1.5 tabular-nums">
-                  De {formatMXN(summary.totalSoldOrders)} confirmados
+                <p className="text-[11px] sm:text-xs text-slate-500 mt-1.5 tabular-nums truncate">
+                  De {formatMXN(summary.totalSoldOrders)}
                 </p>
               </button>
 
@@ -1078,12 +1084,12 @@ export default function FinanzasPage() {
                   setLedgerFilter("expense");
                   switchTab("ledger");
                 }}
-                className="cursor-pointer text-left rounded-2xl bg-white border border-slate-200/85 p-5 shadow-xs hover:-translate-y-0.5 hover:shadow-md hover:border-slate-300 transition-all"
+                className="col-span-2 sm:col-span-1 cursor-pointer text-left rounded-2xl bg-white border border-slate-200/85 p-4 sm:p-5 shadow-xs hover:-translate-y-0.5 hover:shadow-md hover:border-slate-300 transition-all"
               >
                 <p className="text-xs font-semibold text-slate-400">
                   Egresos totales
                 </p>
-                <p className="text-2xl font-bold text-rose-600 tabular-nums mt-1">
+                <p className="text-xl sm:text-2xl font-bold text-rose-600 tabular-nums mt-1">
                   {formatMXN(summary.totalExpenses)}
                 </p>
                 <p className="text-xs text-slate-500 mt-1.5">
@@ -1385,9 +1391,9 @@ export default function FinanzasPage() {
                     <div
                       key={row.id}
                       onClick={() => setSelectedLedgerId(row.id)}
-                      className="cursor-pointer px-5 py-4 flex items-center justify-between gap-3 hover:bg-slate-50/90 active:bg-indigo-50/35 transition-colors"
+                      className="cursor-pointer px-4 sm:px-5 py-3.5 sm:py-4 flex items-center justify-between gap-2.5 sm:gap-3 hover:bg-slate-50/90 active:bg-indigo-50/35 transition-colors"
                     >
-                      <div className="flex items-center gap-3.5 min-w-0">
+                      <div className="flex items-center gap-3 sm:gap-3.5 min-w-0">
                         <div
                           className={`h-10 w-10 rounded-xl border flex items-center justify-center shrink-0 ${
                             row.source === "order_payment"

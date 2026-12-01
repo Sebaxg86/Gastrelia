@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   X,
   Plus,
@@ -167,7 +168,7 @@ export function OrderFormModal({
     return () => window.removeEventListener("keydown", onKey);
   }, [phase, onClose]);
 
-  if (phase === "closed") return null;
+  if (phase === "closed" || typeof document === "undefined") return null;
 
   const isClosing = phase === "closing";
 
@@ -297,11 +298,11 @@ export function OrderFormModal({
   };
 
   const inputClass =
-    "w-full h-9 rounded-lg border border-slate-200 bg-slate-50/80 px-3 text-xs text-slate-900 placeholder:text-slate-400 hover:border-slate-300 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 transition-all duration-150";
+    "w-full h-10 sm:h-9 rounded-xl sm:rounded-lg border border-slate-200 bg-slate-50/80 px-3 text-sm sm:text-xs text-slate-900 placeholder:text-slate-400 hover:border-slate-300 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 transition-all duration-150";
   const labelClass =
     "block text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1";
 
-  return (
+  return createPortal(
     <div
       onClick={onClose}
       className={`fixed inset-0 lg:pl-64 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 backdrop-blur-md bg-slate-950/35 ${
@@ -312,10 +313,13 @@ export function OrderFormModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className={`w-full sm:max-w-xl h-[86vh] sm:h-auto sm:max-h-[84vh] rounded-t-3xl sm:rounded-2xl bg-white border border-slate-200/90 shadow-2xl overflow-hidden flex flex-col ${
+        className={`w-full sm:max-w-xl h-[92dvh] sm:h-auto sm:max-h-[85dvh] rounded-t-3xl sm:rounded-2xl bg-white border border-slate-200/90 shadow-2xl overflow-hidden flex flex-col ${
           isClosing ? "modal-card-out" : "modal-card-in"
         }`}
       >
+        <div className="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0 bg-white">
+          <div className="h-1 w-10 rounded-full bg-slate-300/80" />
+        </div>
         {/* ================= Pinned Header ================= */}
         <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0 bg-white">
           <div className="flex items-center gap-3 min-w-0">
@@ -459,8 +463,8 @@ export function OrderFormModal({
                   </div>
                 </div>
 
-                {/* Internal Scroll Area */}
-                <div className="max-h-[190px] overflow-y-auto space-y-2 pr-0.5">
+                {/* Internal Scroll Area (only bounded on sm+ so mobile scrolls effortlessly in one motion) */}
+                <div className="sm:max-h-[210px] sm:overflow-y-auto space-y-2 sm:pr-0.5">
                   {draftItems.length === 0 ? (
                     <p className="py-5 text-center text-xs text-slate-400">
                       Agrega un paquete, platillo o extra arriba.
@@ -681,13 +685,13 @@ export function OrderFormModal({
 
                 <div>
                   <label className={labelClass}>Estado inicial</label>
-                  <div className="grid grid-cols-4 gap-1.5">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                     {STATUS_PILLS.map((st) => (
                       <button
                         key={st.value}
                         type="button"
                         onClick={() => setStatus(st.value)}
-                        className={`cursor-pointer h-8 rounded-lg border text-[11px] font-medium inline-flex items-center justify-center gap-1.5 active:scale-95 transition-all duration-150 ${
+                        className={`cursor-pointer h-9 sm:h-8 rounded-xl sm:rounded-lg border text-xs sm:text-[11px] font-medium inline-flex items-center justify-center gap-1.5 active:scale-95 transition-all duration-150 ${
                           status === st.value
                             ? "bg-slate-900 text-white border-slate-900 shadow-xs"
                             : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:border-slate-300 hover:text-slate-900"
@@ -737,6 +741,7 @@ export function OrderFormModal({
           </form>
         )}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

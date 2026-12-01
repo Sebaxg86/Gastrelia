@@ -635,6 +635,9 @@ export function RecipeFormModal({
         <div
           className={`h-1.5 w-full shrink-0 transition-colors duration-300 ${activeCatStyle.bar}`}
         />
+        <div className="sm:hidden flex justify-center pt-2 pb-0 shrink-0 bg-white">
+          <div className="h-1 w-10 rounded-full bg-slate-300/80" />
+        </div>
 
         {/* Pinned Header */}
         <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0 bg-white">
@@ -682,7 +685,7 @@ export function RecipeFormModal({
             className="flex-1 min-h-0 flex flex-col overflow-hidden"
           >
             {/* 3-Tab Animated Segmented Switcher */}
-            <div className="px-5 pt-3.5 pb-2 shrink-0 bg-white">
+            <div className="px-4 sm:px-5 pt-3 pb-1.5 shrink-0 bg-white">
               <div className="relative grid grid-cols-3 p-1 rounded-xl bg-slate-100 border border-slate-200/70">
                 <div
                   aria-hidden="true"
@@ -692,28 +695,28 @@ export function RecipeFormModal({
                 <button
                   type="button"
                   onClick={() => switchTab("general")}
-                  className={`cursor-pointer relative z-10 h-9 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors ${
+                  className={`cursor-pointer relative z-10 h-9 px-1 rounded-lg text-[12px] sm:text-sm font-semibold inline-flex items-center justify-center gap-1 sm:gap-1.5 transition-colors ${
                     activeTab === "general"
                       ? "text-slate-900"
                       : "text-slate-500 hover:text-slate-800"
                   }`}
                 >
-                  <ChefHat className="h-3.5 w-3.5 text-indigo-600 shrink-0" />
+                  <ChefHat className="hidden sm:block h-3.5 w-3.5 text-indigo-600 shrink-0" />
                   <span>Receta</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => switchTab("ingredients")}
-                  className={`cursor-pointer relative z-10 h-9 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors ${
+                  className={`cursor-pointer relative z-10 h-9 px-1 rounded-lg text-[12px] sm:text-sm font-semibold inline-flex items-center justify-center gap-1 sm:gap-1.5 transition-colors ${
                     activeTab === "ingredients"
                       ? "text-slate-900"
                       : "text-slate-500 hover:text-slate-800"
                   }`}
                 >
-                  <Calculator className="h-3.5 w-3.5 text-indigo-600 shrink-0" />
-                  <span>Ingredientes</span>
+                  <Calculator className="hidden sm:block h-3.5 w-3.5 text-indigo-600 shrink-0" />
+                  <span className="truncate">Ingredientes</span>
                   <span
-                    className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums ${
+                    className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums shrink-0 ${
                       activeTab === "ingredients"
                         ? "bg-indigo-50 text-indigo-700"
                         : "bg-slate-200/80 text-slate-600"
@@ -725,17 +728,17 @@ export function RecipeFormModal({
                 <button
                   type="button"
                   onClick={() => switchTab("steps")}
-                  className={`cursor-pointer relative z-10 h-9 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors ${
+                  className={`cursor-pointer relative z-10 h-9 px-1 rounded-lg text-[12px] sm:text-sm font-semibold inline-flex items-center justify-center gap-1 sm:gap-1.5 transition-colors ${
                     activeTab === "steps"
                       ? "text-slate-900"
                       : "text-slate-500 hover:text-slate-800"
                   }`}
                 >
-                  <BookOpen className="h-3.5 w-3.5 text-indigo-600 shrink-0" />
-                  <span>Preparación</span>
+                  <BookOpen className="hidden sm:block h-3.5 w-3.5 text-indigo-600 shrink-0" />
+                  <span className="truncate">Preparación</span>
                   {filledStepsCount > 0 && (
                     <span
-                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums ${
+                      className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums shrink-0 ${
                         activeTab === "steps"
                           ? "bg-indigo-50 text-indigo-700"
                           : "bg-slate-200/80 text-slate-600"

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   MessageCircle,
   Copy,
@@ -301,17 +302,17 @@ export default function PedidosPage() {
       <StickyPageHeader>
         {/* Clean Title */}
         <div className="flex items-center justify-between gap-2">
-          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
             Pedidos y Clientes
           </h1>
           {tab === "orders" && activeFilterLabel && (
             <button
               type="button"
               onClick={() => setStatusFilter("all")}
-              className="cursor-pointer h-8 px-3 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200/80 text-xs font-semibold inline-flex items-center gap-1 hover:bg-indigo-100 active:scale-95 transition-all"
+              className="cursor-pointer h-8 px-3 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200/80 text-xs font-semibold inline-flex items-center gap-1 hover:bg-indigo-100 active:scale-95 transition-all max-w-[190px]"
             >
-              {activeFilterLabel}
-              <X className="h-3.5 w-3.5" />
+              <span className="truncate">{activeFilterLabel}</span>
+              <X className="h-3.5 w-3.5 shrink-0" />
             </button>
           )}
         </div>
@@ -364,124 +365,236 @@ export default function PedidosPage() {
         {tab === "clients" ? (
           <ClientsTab />
         ) : (
-          /* Full-Width Clean, Legible Orders Table */
-          <div className="bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-xs">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-slate-50 border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500">
-                  <tr>
-                    <th className="py-3 pl-5 pr-2 font-semibold">Cliente</th>
-                    <th className="py-3 px-2 font-semibold hidden md:table-cell">
-                      Platillos
-                    </th>
-                    <th className="py-3 px-2 font-semibold">Entrega</th>
-                    <th className="py-3 px-2 font-semibold">Estado</th>
-                    <th className="py-3 px-2 font-semibold text-right">
-                      Total
-                    </th>
-                    <th className="py-3 pl-2 pr-5 font-semibold text-right">
-                      Saldo
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {seasonOrders.map((ord) => {
-                    const cli = clients.find((c) => c.id === ord.clientId);
-                    const pay = getOrderPaymentStatus(ord);
-                    const meta = ORDER_STATUS_META[ord.status];
-                    const isDeliveredUnpaid =
-                      ord.status === "delivered" && pay.balance > 0;
+          <>
+            {/* Mobile / iPhone 14 Tactile Order Cards (Zero Horizontal Scroll) */}
+            <div className="md:hidden space-y-2.5">
+              {seasonOrders.length === 0 ? (
+                <div className="rounded-3xl bg-white border border-slate-200/90 p-10 text-center space-y-2">
+                  <div className="h-11 w-11 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+                    <ShoppingBag className="h-5 w-5" />
+                  </div>
+                  <p className="text-sm font-semibold text-slate-900">
+                    Sin pedidos con este filtro
+                  </p>
+                  <p className="text-xs text-slate-400">
+                    Usa el botón <strong>+</strong> abajo para crear uno.
+                  </p>
+                </div>
+              ) : (
+                seasonOrders.map((ord) => {
+                  const cli = clients.find((c) => c.id === ord.clientId);
+                  const pay = getOrderPaymentStatus(ord);
+                  const meta = ORDER_STATUS_META[ord.status];
+                  const isDeliveredUnpaid =
+                    ord.status === "delivered" && pay.balance > 0;
+                  const dishSummary = ord.items
+                    .map((it) => `${it.quantity}× ${getItemLabel(it)}`)
+                    .join(", ");
 
-                    return (
-                      <tr
-                        key={ord.id}
-                        onClick={() => openOrderDetail(ord)}
-                        className="cursor-pointer hover:bg-slate-50/90 active:bg-indigo-50/40 transition-colors align-middle"
-                      >
-                        <td className="py-4 pl-5 pr-2 font-semibold text-slate-900 leading-snug max-w-[160px]">
+                  return (
+                    <article
+                      key={ord.id}
+                      onClick={() => openOrderDetail(ord)}
+                      className={`cursor-pointer rounded-2xl bg-white border shadow-xs p-4 space-y-2.5 active:scale-[0.99] transition-all ${
+                        isDeliveredUnpaid
+                          ? "border-amber-200/90"
+                          : "border-slate-200/85"
+                      }`}
+                    >
+                      {/* Row 1: Client Name + Delivery Status */}
+                      <div className="flex items-start justify-between gap-2.5">
+                        <h3 className="text-[15px] font-bold text-slate-900 leading-snug truncate">
                           {cli?.name ?? "Cliente"}
-                        </td>
-                        <td className="py-4 px-2 text-xs text-slate-500 hidden md:table-cell leading-snug whitespace-normal break-words max-w-[210px]">
-                          {ord.items
-                            .map((it) => `${it.quantity}× ${getItemLabel(it)}`)
-                            .join(", ")}
-                        </td>
-                        <td className="py-4 px-2 text-slate-600 whitespace-nowrap leading-snug text-xs sm:text-sm">
-                          <p className="font-medium">
+                        </h3>
+                        <span
+                          className={`inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full border shrink-0 ${meta.colorClass}`}
+                        >
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${STATUS_DOT_MAP[ord.status]}`}
+                          />
+                          {meta.label}
+                        </span>
+                      </div>
+
+                      {/* Row 2: Dishes Summary */}
+                      {dishSummary && (
+                        <p className="text-xs text-slate-500 line-clamp-2 leading-relaxed">
+                          {dishSummary}
+                        </p>
+                      )}
+
+                      {/* Row 3: Schedule + Decoupled Total / Payment Status */}
+                      <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2.5 text-xs text-slate-500 min-w-0">
+                          <span className="inline-flex items-center gap-1 font-medium tabular-nums shrink-0">
+                            <Clock className="h-3.5 w-3.5 text-slate-400" />
                             {ord.deliveryDate
                               ? formatShortDate(ord.deliveryDate)
-                              : "—"}
-                          </p>
-                          {ord.deliveryTime && (
-                            <p className="text-xs text-slate-400">
-                              {ord.deliveryTime}
-                            </p>
-                          )}
-                        </td>
-                        <td className="py-4 px-2 whitespace-nowrap">
-                          <span
-                            className={`inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${meta.colorClass}`}
-                          >
-                            <span
-                              className={`h-1.5 w-1.5 rounded-full ${STATUS_DOT_MAP[ord.status]}`}
-                            />
-                            {meta.label}
+                              : "Sin fecha"}
+                            {ord.deliveryTime ? ` · ${ord.deliveryTime}` : ""}
                           </span>
-                        </td>
-                        <td className="py-4 px-2 text-right font-semibold text-slate-900 tabular-nums whitespace-nowrap">
-                          {formatMXN(ord.totalAmount)}
-                        </td>
-                        <td className="py-4 pl-2 pr-5 text-right whitespace-nowrap">
+                          <span className="inline-flex items-center gap-1 text-slate-400 shrink-0">
+                            {ord.deliveryType === "delivery" ? (
+                              <>
+                                <Truck className="h-3.5 w-3.5 text-indigo-500" />
+                                Envío
+                              </>
+                            ) : (
+                              <>
+                                <Store className="h-3.5 w-3.5" />
+                                Recoge
+                              </>
+                            )}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="text-sm font-bold text-slate-900 tabular-nums">
+                            {formatMXN(ord.totalAmount)}
+                          </span>
                           {ord.status === "cancelled" ? (
-                            <span className="text-xs font-medium text-slate-400">
+                            <span className="text-[11px] font-medium text-slate-400">
                               Cancelado
                             </span>
                           ) : pay.state === "paid" ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-700 text-[11px] font-bold">
+                            <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-700 text-[11px] font-bold">
                               Liquidado
                             </span>
                           ) : isDeliveredUnpaid ? (
-                            <div className="inline-flex flex-col items-end">
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold tabular-nums">
-                                Cobrar {formatMXN(pay.balance)}
-                              </span>
-                            </div>
+                            <span className="px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold tabular-nums">
+                              Cobrar {formatMXN(pay.balance)}
+                            </span>
                           ) : (
-                            <div className="inline-flex flex-col items-end">
-                              <span className="font-semibold text-rose-600 tabular-nums">
-                                {formatMXN(pay.balance)}
-                              </span>
-                              {pay.state === "partial" && (
-                                <span className="text-[10px] font-medium text-slate-400 tabular-nums">
-                                  Abonado {pay.pct}%
-                                </span>
-                              )}
-                            </div>
+                            <span className="px-2 py-0.5 rounded-full bg-rose-50 border border-rose-200/70 text-rose-700 text-[11px] font-bold tabular-nums">
+                              Debe {formatMXN(pay.balance)}
+                            </span>
                           )}
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })
+              )}
+            </div>
+
+            {/* iPad / Desktop Full-Width Clean, Legible Orders Table */}
+            <div className="hidden md:block bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-xs">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500">
+                    <tr>
+                      <th className="py-3 pl-5 pr-2 font-semibold">Cliente</th>
+                      <th className="py-3 px-2 font-semibold">Platillos</th>
+                      <th className="py-3 px-2 font-semibold">Entrega</th>
+                      <th className="py-3 px-2 font-semibold">Estado</th>
+                      <th className="py-3 px-2 font-semibold text-right">
+                        Total
+                      </th>
+                      <th className="py-3 pl-2 pr-5 font-semibold text-right">
+                        Saldo
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {seasonOrders.map((ord) => {
+                      const cli = clients.find((c) => c.id === ord.clientId);
+                      const pay = getOrderPaymentStatus(ord);
+                      const meta = ORDER_STATUS_META[ord.status];
+                      const isDeliveredUnpaid =
+                        ord.status === "delivered" && pay.balance > 0;
+
+                      return (
+                        <tr
+                          key={ord.id}
+                          onClick={() => openOrderDetail(ord)}
+                          className="cursor-pointer hover:bg-slate-50/90 active:bg-indigo-50/40 transition-colors align-middle"
+                        >
+                          <td className="py-4 pl-5 pr-2 font-semibold text-slate-900 leading-snug max-w-[180px]">
+                            {cli?.name ?? "Cliente"}
+                          </td>
+                          <td className="py-4 px-2 text-xs text-slate-500 leading-snug whitespace-normal break-words max-w-[240px]">
+                            {ord.items
+                              .map((it) => `${it.quantity}× ${getItemLabel(it)}`)
+                              .join(", ")}
+                          </td>
+                          <td className="py-4 px-2 text-slate-600 whitespace-nowrap leading-snug text-xs sm:text-sm">
+                            <p className="font-medium">
+                              {ord.deliveryDate
+                                ? formatShortDate(ord.deliveryDate)
+                                : "—"}
+                            </p>
+                            {ord.deliveryTime && (
+                              <p className="text-xs text-slate-400">
+                                {ord.deliveryTime}
+                              </p>
+                            )}
+                          </td>
+                          <td className="py-4 px-2 whitespace-nowrap">
+                            <span
+                              className={`inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${meta.colorClass}`}
+                            >
+                              <span
+                                className={`h-1.5 w-1.5 rounded-full ${STATUS_DOT_MAP[ord.status]}`}
+                              />
+                              {meta.label}
+                            </span>
+                          </td>
+                          <td className="py-4 px-2 text-right font-semibold text-slate-900 tabular-nums whitespace-nowrap">
+                            {formatMXN(ord.totalAmount)}
+                          </td>
+                          <td className="py-4 pl-2 pr-5 text-right whitespace-nowrap">
+                            {ord.status === "cancelled" ? (
+                              <span className="text-xs font-medium text-slate-400">
+                                Cancelado
+                              </span>
+                            ) : pay.state === "paid" ? (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-700 text-[11px] font-bold">
+                                Liquidado
+                              </span>
+                            ) : isDeliveredUnpaid ? (
+                              <div className="inline-flex flex-col items-end">
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold tabular-nums">
+                                  Cobrar {formatMXN(pay.balance)}
+                                </span>
+                              </div>
+                            ) : (
+                              <div className="inline-flex flex-col items-end">
+                                <span className="font-semibold text-rose-600 tabular-nums">
+                                  {formatMXN(pay.balance)}
+                                </span>
+                                {pay.state === "partial" && (
+                                  <span className="text-[10px] font-medium text-slate-400 tabular-nums">
+                                    Abonado {pay.pct}%
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    {seasonOrders.length === 0 && (
+                      <tr>
+                        <td
+                          colSpan={6}
+                          className="py-12 text-center text-sm text-slate-400"
+                        >
+                          Sin pedidos con este filtro. Usa el botón + abajo para
+                          crear uno.
                         </td>
                       </tr>
-                    );
-                  })}
-                  {seasonOrders.length === 0 && (
-                    <tr>
-                      <td
-                        colSpan={6}
-                        className="py-12 text-center text-sm text-slate-400"
-                      >
-                        Sin pedidos con este filtro. Usa el botón + abajo para
-                        crear uno.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
+                    )}
+                  </tbody>
+                </table>
+              </div>
             </div>
-          </div>
+          </>
         )}
       </div>
 
       {/* ================= REDESIGNED ORDER DETAIL MODAL ================= */}
       {renderedOrder &&
+        typeof document !== "undefined" &&
         (() => {
           const cli = clients.find((c) => c.id === renderedOrder.clientId);
           const paid = getOrderPaidAmount(renderedOrder);
@@ -498,7 +611,7 @@ export default function PedidosPage() {
               : 100;
           const summaryText = getSummaryText(renderedOrder);
 
-          return (
+          return createPortal(
             <div
               onClick={closeOrderDetail}
               className={`fixed inset-0 lg:pl-64 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 backdrop-blur-md bg-slate-950/40 ${
@@ -509,10 +622,13 @@ export default function PedidosPage() {
             >
               <div
                 onClick={(e) => e.stopPropagation()}
-                className={`w-full sm:max-w-xl max-h-[88dvh] sm:max-h-[85dvh] rounded-t-3xl sm:rounded-2xl bg-white border border-slate-200/90 shadow-2xl overflow-hidden flex flex-col ${
+                className={`w-full sm:max-w-xl max-h-[92dvh] sm:max-h-[85dvh] rounded-t-3xl sm:rounded-2xl bg-white border border-slate-200/90 shadow-2xl overflow-hidden flex flex-col ${
                   detailClosing ? "modal-card-out" : "modal-card-in"
                 }`}
               >
+                <div className="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0 bg-white">
+                  <div className="h-1 w-10 rounded-full bg-slate-300/80" />
+                </div>
                 {/* Pinned Header */}
                 <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0 bg-white">
                   <div className="flex items-center gap-3 min-w-0">
@@ -1058,7 +1174,8 @@ export default function PedidosPage() {
                   )}
                 </div>
               </div>
-            </div>
+            </div>,
+            document.body
           );
         })()}
 

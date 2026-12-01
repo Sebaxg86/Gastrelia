@@ -261,13 +261,13 @@ export default function DashboardPage() {
     <div className="space-y-4 min-w-0">
       <StickyPageHeader>
         {/* Clean Header (Zero redundant top buttons — + FAB handles creation!) */}
-        <div className="flex items-center justify-between gap-3 flex-wrap">
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+        <div className="flex items-center justify-between gap-2.5 flex-wrap">
+          <div className="flex items-center gap-2 flex-wrap min-w-0">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 truncate">
               {activeSeason?.name ?? "Inicio"}
             </h1>
             {todayLabel && (
-              <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-500 text-xs font-semibold capitalize">
+              <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-500 text-xs font-semibold capitalize shrink-0">
                 {todayLabel}
               </span>
             )}
@@ -384,23 +384,23 @@ export default function DashboardPage() {
             )}
 
             {/* 4-Card Live Operational Pulse */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-3.5">
               <Link
                 href="/pedidos"
-                className="group rounded-2xl bg-white border border-slate-200/85 p-4 sm:p-5 shadow-xs hover:-translate-y-0.5 hover:shadow-md hover:border-slate-300 transition-all"
+                className="group rounded-2xl bg-white border border-slate-200/85 p-3.5 sm:p-5 shadow-xs hover:-translate-y-0.5 hover:shadow-md hover:border-slate-300 active:scale-[0.98] transition-all"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-slate-400">
                     Por entregar
                   </span>
-                  <div className="h-8 w-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                  <div className="h-8 w-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
                     <ShoppingBag className="h-4 w-4" />
                   </div>
                 </div>
                 <p className="text-2xl font-bold text-slate-900 tabular-nums mt-2">
                   {ops.undeliveredCount}
                 </p>
-                <p className="text-xs text-slate-500 mt-1 truncate">
+                <p className="text-[11px] sm:text-xs text-slate-500 mt-1 truncate">
                   {(financial?.paidUndeliveredCount ?? 0) > 0
                     ? `${financial!.paidUndeliveredCount} ya liquidados`
                     : `${financial?.confirmedOrdersCount ?? 0} confirmados`}
@@ -409,20 +409,20 @@ export default function DashboardPage() {
 
               <Link
                 href="/cocina"
-                className="group rounded-2xl bg-white border border-slate-200/85 p-4 sm:p-5 shadow-xs hover:-translate-y-0.5 hover:shadow-md hover:border-slate-300 transition-all"
+                className="group rounded-2xl bg-white border border-slate-200/85 p-3.5 sm:p-5 shadow-xs hover:-translate-y-0.5 hover:shadow-md hover:border-slate-300 active:scale-[0.98] transition-all"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-slate-400">
                     En cocina
                   </span>
-                  <div className="h-8 w-8 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center">
+                  <div className="h-8 w-8 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center shrink-0">
                     <Flame className="h-4 w-4" />
                   </div>
                 </div>
                 <p className="text-2xl font-bold text-slate-900 tabular-nums mt-2">
                   {ops.inKitchenCount}
                 </p>
-                <p className="text-xs text-slate-500 mt-1 truncate">
+                <p className="text-[11px] sm:text-xs text-slate-500 mt-1 truncate">
                   {ops.cookingCount > 0
                     ? `${ops.cookingCount} en fuego · ${ops.readyCount} listos`
                     : ops.readyCount > 0
@@ -433,13 +433,13 @@ export default function DashboardPage() {
 
               <Link
                 href="/compras"
-                className="group rounded-2xl bg-white border border-slate-200/85 p-4 sm:p-5 shadow-xs hover:-translate-y-0.5 hover:shadow-md hover:border-slate-300 transition-all"
+                className="group rounded-2xl bg-white border border-slate-200/85 p-3.5 sm:p-5 shadow-xs hover:-translate-y-0.5 hover:shadow-md hover:border-slate-300 active:scale-[0.98] transition-all"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-slate-400">
                     Por comprar
                   </span>
-                  <div className="h-8 w-8 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center">
+                  <div className="h-8 w-8 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
                     <ShoppingCart className="h-4 w-4" />
                   </div>
                 </div>
@@ -448,7 +448,7 @@ export default function DashboardPage() {
                     ? ops.pendingShoppingTotalCount
                     : ops.orderSuggestionsCount}
                 </p>
-                <p className="text-xs text-slate-500 mt-1 truncate tabular-nums">
+                <p className="text-[11px] sm:text-xs text-slate-500 mt-1 truncate tabular-nums">
                   {ops.pendingShoppingTotalCount > 0
                     ? ops.pendingShoppingEst > 0
                       ? `Est. ${formatMXN(ops.pendingShoppingEst)}`
@@ -461,18 +461,18 @@ export default function DashboardPage() {
 
               <Link
                 href="/finanzas?tab=receivables"
-                className="group rounded-2xl bg-white border border-slate-200/85 p-4 sm:p-5 shadow-xs hover:-translate-y-0.5 hover:shadow-md hover:border-slate-300 transition-all"
+                className="group rounded-2xl bg-white border border-slate-200/85 p-3.5 sm:p-5 shadow-xs hover:-translate-y-0.5 hover:shadow-md hover:border-slate-300 active:scale-[0.98] transition-all"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-slate-400">
                     Por cobrar
                   </span>
-                  <div className="h-8 w-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                  <div className="h-8 w-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
                     <Wallet className="h-4 w-4" />
                   </div>
                 </div>
                 <p
-                  className={`text-xl sm:text-2xl font-bold tabular-nums mt-2 truncate ${
+                  className={`text-lg sm:text-2xl font-bold tabular-nums mt-2 truncate ${
                     (financial?.pendingReceivable ?? 0) > 0
                       ? "text-indigo-600"
                       : "text-emerald-600"
@@ -480,7 +480,7 @@ export default function DashboardPage() {
                 >
                   {formatMXN(financial?.pendingReceivable ?? 0)}
                 </p>
-                <p className="text-xs text-slate-500 mt-1 truncate tabular-nums">
+                <p className="text-[11px] sm:text-xs text-slate-500 mt-1 truncate tabular-nums">
                   Cobrado {formatMXN(financial?.totalIncome ?? 0)}
                 </p>
               </Link>
@@ -742,7 +742,7 @@ export default function DashboardPage() {
                         className="h-full bg-slate-600 transition-all duration-500"
                       />
                     </div>
-                    <div className="flex items-center justify-between text-xs font-medium text-slate-400 tabular-nums">
+                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs font-medium text-slate-400 tabular-nums">
                       <span>Egresos {formatMXN(financial.totalExpenses)}</span>
                       <span className="text-emerald-300">
                         Cobrado {formatMXN(financial.totalIncome)}

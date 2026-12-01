@@ -624,7 +624,7 @@ export default function CocinaPage() {
       <StickyPageHeader>
         {/* Header */}
         <div className="flex items-center justify-between gap-3">
-          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
             Cocina
           </h1>
         </div>
@@ -704,10 +704,10 @@ export default function CocinaPage() {
 
       {/* Floating Confirmation Toast */}
       {toast && (
-        <div className="fixed top-4 left-1/2 -translate-x-1/2 lg:left-[calc(50%+8rem)] z-50 kitchen-toast-in pointer-events-auto">
+        <div className="fixed top-[calc(var(--mobile-bar-h)+0.75rem)] lg:top-4 left-1/2 -translate-x-1/2 lg:left-[calc(50%+8rem)] z-50 max-w-[calc(100vw-2rem)] kitchen-toast-in pointer-events-auto">
           <div className="flex items-center gap-2.5 pl-4 pr-2.5 py-2 rounded-full bg-slate-900 text-white shadow-2xl border border-slate-700/80 text-xs font-medium">
             <span className="h-2 w-2 rounded-full bg-emerald-400 shrink-0" />
-            <span className="whitespace-nowrap">{toast.message}</span>
+            <span className="truncate">{toast.message}</span>
             {toast.showGoToKitchen && view === "pedidos" && (
               <button
                 type="button"
@@ -750,7 +750,7 @@ export default function CocinaPage() {
                     onClick={() =>
                       setStageFilter((prev) => (prev === st ? "all" : st))
                     }
-                    className={`cursor-pointer h-12 px-3.5 rounded-2xl border flex items-center justify-between gap-2 active:scale-[0.98] transition-all duration-200 ${
+                    className={`cursor-pointer h-11 sm:h-12 px-2.5 sm:px-3.5 rounded-2xl border flex items-center justify-between gap-1.5 sm:gap-2 active:scale-[0.98] transition-all duration-200 ${
                       isDragHover
                         ? `${meta.dropRingClass} scale-[1.02] shadow-md`
                         : isSelected
@@ -760,7 +760,7 @@ export default function CocinaPage() {
                         : "bg-white border-slate-200/90 text-slate-700 hover:border-slate-300 hover:shadow-2xs"
                     }`}
                   >
-                    <span className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold truncate">
+                    <span className="inline-flex items-center gap-1.5 sm:gap-2 text-[11px] sm:text-sm font-semibold truncate">
                       <span
                         className={`h-2.5 w-2.5 rounded-full shrink-0 ${
                           isSelected && !isDragHover

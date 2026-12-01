@@ -213,6 +213,9 @@ export function SupplierFormModal({
         <div
           className={`h-1.5 w-full shrink-0 transition-colors duration-300 ${catStyle.bar}`}
         />
+        <div className="sm:hidden flex justify-center pt-2 pb-0 shrink-0 bg-white">
+          <div className="h-1 w-10 rounded-full bg-slate-300/80" />
+        </div>
 
         {/* Pinned Header */}
         <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0 bg-white">

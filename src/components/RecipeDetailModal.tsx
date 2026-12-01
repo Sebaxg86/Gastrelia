@@ -161,6 +161,9 @@ export function RecipeDetailModal({
       >
         {/* Top Category Accent Strip */}
         <div className={`h-1.5 w-full shrink-0 ${style.bar}`} />
+        <div className="sm:hidden flex justify-center pt-2 pb-0 shrink-0 bg-white">
+          <div className="h-1 w-10 rounded-full bg-slate-300/80" />
+        </div>
 
         {/* Pinned Header */}
         <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0 bg-white">
@@ -238,7 +241,7 @@ export function RecipeDetailModal({
                   key={m}
                   type="button"
                   onClick={() => setScaleFactor(m)}
-                  className={`cursor-pointer h-7 px-2.5 rounded-lg text-xs font-bold tabular-nums active:scale-95 transition-all ${
+                  className={`cursor-pointer h-8 px-2.5 rounded-lg text-xs font-bold tabular-nums active:scale-95 transition-all ${
                     scaleFactor === m
                       ? "bg-slate-900 text-white shadow-2xs"
                       : "bg-slate-100 text-slate-600 hover:bg-slate-200/80"
@@ -307,7 +310,7 @@ export function RecipeDetailModal({
                     <p className="text-[11px] font-medium text-slate-400">
                       Costo
                     </p>
-                    <p className="text-base sm:text-lg font-bold text-slate-900 tabular-nums mt-0.5">
+                    <p className="text-sm sm:text-lg font-bold text-slate-900 tabular-nums mt-0.5 truncate">
                       {formatMXN(costSummary.totalCost)}
                     </p>
                   </div>
@@ -315,7 +318,7 @@ export function RecipeDetailModal({
                     <p className="text-[11px] font-medium text-slate-400">
                       {scaledSale ? "Precio venta" : "Sugerido"}
                     </p>
-                    <p className="text-base sm:text-lg font-bold text-indigo-600 tabular-nums mt-0.5">
+                    <p className="text-sm sm:text-lg font-bold text-indigo-600 tabular-nums mt-0.5 truncate">
                       {formatMXN(scaledSale ?? costSummary.suggestedPrice)}
                     </p>
                   </div>
@@ -325,7 +328,7 @@ export function RecipeDetailModal({
                         ? "Utilidad"
                         : `Por ${rendered.yieldUnit}`}
                     </p>
-                    <p className="text-base sm:text-lg font-bold text-emerald-600 tabular-nums mt-0.5">
+                    <p className="text-sm sm:text-lg font-bold text-emerald-600 tabular-nums mt-0.5 truncate">
                       {costSummary.profitAmount !== null
                         ? `+${formatMXN(costSummary.profitAmount)}`
                         : formatMXN(costSummary.costPerYieldUnit)}

@@ -109,7 +109,7 @@ export default function RecetarioPage() {
         {/* Clean Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
               Recetas y Paquetes
             </h1>
             {activeTab === "recipes" && activeCatLabel && (

@@ -21,10 +21,12 @@ body {
   font-family: var(--font-sans);
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   overscroll-behavior-y: none;
+  /* clip prevents horizontal scroll bounce without breaking position: sticky */
+  overflow-x: clip;
 }
 
 :root {
-  --mobile-bar-h: calc(3.25rem + env(safe-area-inset-top, 0px));
+  --mobile-bar-h: calc(3rem + env(safe-area-inset-top, 0px));
 }
 
 @media (min-width: 1024px) {
@@ -33,12 +35,38 @@ body {
   }
 }
 
+/* Prevent jarring iOS Safari auto-zoom on inputs/selects (<16px) on phones */
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+/* Subtle, sleek desktop scrollbars */
+@media (min-width: 1024px) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
+  }
+}
+
 .pb-safe {
-  padding-bottom: max(0.65rem, env(safe-area-inset-bottom));
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
 }
 
 .pt-safe {
   padding-top: max(0.65rem, env(safe-area-inset-top));
+}
+
+/* Hide scrollbars cleanly for horizontal pill scrollers on mobile */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 @keyframes tabEnter {
@@ -127,22 +155,53 @@ body {
   }
 }
 
+@keyframes sheetSlideIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 100%, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes sheetSlideOut {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 100%, 0);
+  }
+}
+
 .modal-backdrop-in {
-  animation: modalBackdropIn 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: modalBackdropIn 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .modal-backdrop-out {
-  animation: modalBackdropOut 240ms cubic-bezier(0.4, 0, 0.2, 1) both;
+  animation: modalBackdropOut 220ms cubic-bezier(0.4, 0, 0.2, 1) both;
 }
 
 .modal-card-in {
-  animation: modalCardIn 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: modalCardIn 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
   will-change: transform, opacity;
 }
 
 .modal-card-out {
-  animation: modalCardOut 240ms cubic-bezier(0.4, 0, 0.2, 1) both;
+  animation: modalCardOut 220ms cubic-bezier(0.4, 0, 0.2, 1) both;
   will-change: transform, opacity;
+}
+
+@media (max-width: 639px) {
+  .modal-card-in {
+    animation: sheetSlideIn 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .modal-card-out {
+    animation: sheetSlideOut 220ms cubic-bezier(0.4, 0, 0.2, 1) both;
+  }
 }
 
 @keyframes comandaEnter {

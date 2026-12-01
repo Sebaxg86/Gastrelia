@@ -112,6 +112,9 @@ export function PackagesTab({
               }`}
             >
               <div className="h-1.5 w-full bg-indigo-600 shrink-0" />
+              <div className="sm:hidden flex justify-center pt-2 pb-0 shrink-0 bg-white">
+                <div className="h-1 w-10 rounded-full bg-slate-300/80" />
+              </div>
 
               {/* Pinned Header */}
               <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0 bg-white">
@@ -192,7 +195,7 @@ export function PackagesTab({
                           <p className="text-[11px] font-medium text-slate-400">
                             Costo
                           </p>
-                          <p className="text-base sm:text-lg font-bold text-slate-900 tabular-nums mt-0.5">
+                          <p className="text-sm sm:text-lg font-bold text-slate-900 tabular-nums mt-0.5 truncate">
                             {formatMXN(detailSummary.totalCost)}
                           </p>
                         </div>
@@ -200,7 +203,7 @@ export function PackagesTab({
                           <p className="text-[11px] font-medium text-slate-400">
                             Venta
                           </p>
-                          <p className="text-base sm:text-lg font-bold text-indigo-600 tabular-nums mt-0.5">
+                          <p className="text-sm sm:text-lg font-bold text-indigo-600 tabular-nums mt-0.5 truncate">
                             {formatMXN(renderedPkg.salePrice)}
                           </p>
                         </div>
@@ -208,7 +211,7 @@ export function PackagesTab({
                           <p className="text-[11px] font-medium text-slate-400">
                             Ganancia
                           </p>
-                          <p className="text-base sm:text-lg font-bold text-emerald-600 tabular-nums mt-0.5">
+                          <p className="text-sm sm:text-lg font-bold text-emerald-600 tabular-nums mt-0.5 truncate">
                             +{formatMXN(detailSummary.profitAmount)}
                           </p>
                         </div>

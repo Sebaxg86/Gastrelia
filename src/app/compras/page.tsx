@@ -299,11 +299,14 @@ export default function ComprasPage() {
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className={`w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-white border border-slate-200/90 shadow-2xl overflow-hidden ${
+              className={`w-full sm:max-w-md max-h-[92dvh] rounded-t-3xl sm:rounded-2xl bg-white border border-slate-200/90 shadow-2xl overflow-hidden flex flex-col ${
                 modalClosing ? "modal-card-out" : "modal-card-in"
               }`}
             >
-              <div className="h-1.5 w-full bg-indigo-600" />
+              <div className="h-1.5 w-full bg-indigo-600 shrink-0" />
+              <div className="sm:hidden flex justify-center pt-2 pb-0 shrink-0 bg-white">
+                <div className="h-1 w-10 rounded-full bg-slate-300/80" />
+              </div>
 
               <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
@@ -462,13 +465,13 @@ export default function ComprasPage() {
     <div className="space-y-4 min-w-0">
       <StickyPageHeader>
         {/* Clean Header */}
-        <div className="flex items-center justify-between gap-3 flex-wrap">
-          <div className="flex items-baseline gap-3">
-            <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900">
+        <div className="flex items-center justify-between gap-2.5 flex-wrap">
+          <div className="flex items-baseline gap-2.5 min-w-0">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
               Lista de Compras
             </h1>
             {tab === "list" && pendingEstimatedTotal > 0 && (
-              <span className="text-xs sm:text-sm font-semibold text-slate-500 tabular-nums">
+              <span className="text-xs sm:text-sm font-semibold text-slate-500 tabular-nums shrink-0">
                 Est. {formatMXN(pendingEstimatedTotal)}
               </span>
             )}
@@ -487,9 +490,9 @@ export default function ComprasPage() {
                 });
                 if (ok) clearPurchasedShoppingItems(activeSeason.id);
               }}
-              className="cursor-pointer h-9 px-3.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-600 hover:bg-slate-50 hover:text-slate-900 active:scale-95 transition-all"
+              className="cursor-pointer h-8 sm:h-9 px-3 sm:px-3.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-600 hover:bg-slate-50 hover:text-slate-900 active:scale-95 transition-all"
             >
-              Limpiar comprados ({purchasedCount})
+              Limpiar ({purchasedCount})
             </button>
           )}
         </div>
@@ -570,28 +573,28 @@ export default function ComprasPage() {
                 {orderSuggestions.map((s) => (
                   <div
                     key={s.ingredient.id}
-                    className="px-5 py-4 flex items-center justify-between gap-4 hover:bg-slate-50/80 transition-colors"
+                    className="px-4 sm:px-5 py-3.5 sm:py-4 flex items-center justify-between gap-3 hover:bg-slate-50/80 transition-colors"
                   >
                     <div className="min-w-0">
                       <p className="text-sm sm:text-[15px] font-semibold text-slate-900 truncate">
                         {s.ingredient.name}
                       </p>
                       <p className="text-xs text-slate-400 mt-0.5 tabular-nums">
-                        Stock {s.stockQuantity} {s.unit} · Necesitas{" "}
+                        Stock {s.stockQuantity} {s.unit} · Requieres{" "}
                         {s.totalQuantity} {s.unit}
                       </p>
                     </div>
-                    <div className="flex items-center gap-3 shrink-0">
+                    <div className="flex items-center gap-2 sm:gap-3 shrink-0">
                       <span className="text-sm font-bold text-indigo-600 tabular-nums">
                         {s.toBuyQuantity} {s.unit}
                       </span>
                       <button
                         type="button"
                         onClick={() => importSuggestionToList(s)}
-                        className="cursor-pointer h-9 px-3.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-900 hover:text-white hover:border-slate-900 active:scale-95 inline-flex items-center gap-1 transition-all"
+                        className="cursor-pointer h-9 px-3 sm:px-3.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-900 hover:text-white hover:border-slate-900 active:scale-95 inline-flex items-center gap-1 transition-all"
                       >
                         <Plus className="h-3.5 w-3.5" />
-                        Agregar
+                        <span className="hidden sm:inline">Agregar</span>
                       </button>
                     </div>
                   </div>
@@ -628,7 +631,7 @@ export default function ComprasPage() {
                   key={key}
                   className="bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-xs"
                 >
-                  <div className="px-5 py-3.5 bg-slate-50/80 border-b border-slate-100 flex items-center justify-between gap-3">
+                  <div className="px-4 sm:px-5 py-3 sm:py-3.5 bg-slate-50/80 border-b border-slate-100 flex items-center justify-between gap-3">
                     <h2 className="text-sm sm:text-[15px] font-bold text-slate-900 truncate">
                       {group.supplierName}
                     </h2>
@@ -653,7 +656,7 @@ export default function ComprasPage() {
                       return (
                         <div
                           key={row.id}
-                          className={`px-5 py-4 flex items-center justify-between gap-3 transition-colors ${
+                          className={`px-4 sm:px-5 py-3.5 sm:py-4 flex items-center justify-between gap-2.5 transition-colors ${
                             row.isPurchased
                               ? "bg-emerald-50/35"
                               : "hover:bg-slate-50/70"
@@ -663,7 +666,7 @@ export default function ComprasPage() {
                           <button
                             type="button"
                             onClick={() => handleRowCheckClick(row)}
-                            className="cursor-pointer flex items-center gap-3.5 min-w-0 flex-1 text-left group"
+                            className="cursor-pointer flex items-center gap-3 sm:gap-3.5 min-w-0 flex-1 text-left group"
                           >
                             {row.isPurchased ? (
                               <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
@@ -681,9 +684,11 @@ export default function ComprasPage() {
                                 {ing?.name ?? "Insumo"}
                               </p>
                               {hasLinkedExpense && row.paidAmount ? (
-                                <p className="text-[11px] font-semibold text-emerald-700 mt-0.5 tabular-nums inline-flex items-center gap-1">
-                                  <Wallet className="h-3 w-3" />
-                                  Egreso {formatMXN(row.paidAmount)} en Finanzas
+                                <p className="text-[11px] font-semibold text-emerald-700 mt-0.5 tabular-nums inline-flex items-center gap-1 truncate max-w-full">
+                                  <Wallet className="h-3 w-3 shrink-0" />
+                                  <span className="truncate">
+                                    Egreso {formatMXN(row.paidAmount)}
+                                  </span>
                                 </p>
                               ) : row.notes ? (
                                 <p className="text-xs text-slate-400 truncate mt-0.5">
@@ -697,7 +702,7 @@ export default function ComprasPage() {
                           <button
                             type="button"
                             onClick={() => openRowModal(row)}
-                            className="cursor-pointer flex items-center gap-2 pl-3 pr-2 py-1.5 rounded-xl hover:bg-slate-100 active:scale-95 transition-all shrink-0"
+                            className="cursor-pointer flex items-center gap-1.5 sm:gap-2 pl-2.5 pr-1.5 sm:pl-3 sm:pr-2 py-1.5 rounded-xl hover:bg-slate-100 active:scale-95 transition-all shrink-0"
                           >
                             <span
                               className={`text-sm sm:text-[15px] font-bold tabular-nums ${

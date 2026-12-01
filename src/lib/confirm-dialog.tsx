@@ -91,6 +91,9 @@ export function ConfirmDialogProvider({
               isClosing ? "modal-card-out" : "modal-card-in"
             }`}
           >
+            <div className="sm:hidden flex justify-center pt-2.5 pb-0 bg-white">
+              <div className="h-1 w-10 rounded-full bg-slate-300/80" />
+            </div>
             <div className="p-5 sm:p-6 space-y-4">
               <div className="flex items-start justify-between gap-3">
                 <div
