@@ -13,11 +13,8 @@ import {
   Truck,
   Store,
   ArrowRight,
-  ArrowLeft,
   Layers,
   X,
-  Undo2,
-  Maximize2,
   UtensilsCrossed,
 } from "lucide-react";
 import { useGastrelia } from "@/lib/store";
@@ -39,7 +36,7 @@ import {
 } from "@/types/gastrelia";
 
 const COCINA_FILTER_OPTIONS = [
-  { value: "all", label: "Todas las columnas", dotClass: "bg-slate-400" },
+  { value: "all", label: "Todas las etapas", dotClass: "bg-slate-400" },
   { value: "queued", label: "Solo En cola", dotClass: "bg-indigo-500" },
   { value: "cooking", label: "Solo En fuego", dotClass: "bg-amber-500" },
   { value: "ready", label: "Solo Listos", dotClass: "bg-emerald-500" },
@@ -50,6 +47,9 @@ const PEDIDOS_FILTER_OPTIONS = [
   { value: "confirmed", label: "Solo confirmados", dotClass: "bg-blue-500" },
   { value: "quoted", label: "Solo cotizados", dotClass: "bg-slate-500" },
 ];
+
+// Display priority on spacious horizontal lanes: En fuego first -> En cola -> Listo
+const LANE_DISPLAY_ORDER: KitchenStage[] = ["cooking", "queued", "ready"];
 
 interface DragState {
   orderId: string;
@@ -82,7 +82,6 @@ export default function CocinaPage() {
 
   const [view, setView] = useState<"cocina" | "pedidos">("cocina");
   const [stageFilter, setStageFilter] = useState<string>("all");
-  const [mobileStage, setMobileStage] = useState<KitchenStage>("queued");
   const [pendingFilter, setPendingFilter] = useState<string>("all");
 
   // Focus Mode & Batches Modal
@@ -109,7 +108,7 @@ export default function CocinaPage() {
   } | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Pointer drag-and-drop (Mouse + iPad Touch)
+  // Pointer drag-and-drop (Mouse + iPad Touch + iPhone Touch)
   const [dragState, setDragState] = useState<DragState | null>(null);
   const dragRef = useRef<DragState | null>(null);
 
@@ -117,13 +116,10 @@ export default function CocinaPage() {
   useEffect(() => {
     if (view === "cocina") {
       setFilterConfig({
-        title: "Filtrar tablero de cocina",
+        title: "Filtrar etapas de cocina",
         value: stageFilter,
         options: COCINA_FILTER_OPTIONS,
-        onChange: (val) => {
-          setStageFilter(val);
-          if (val !== "all") setMobileStage(val as KitchenStage);
-        },
+        onChange: setStageFilter,
       });
     } else {
       setFilterConfig({
@@ -327,7 +323,7 @@ export default function CocinaPage() {
   };
 
   // ============================================================================
-  // Pointer-based Drag & Drop (Mouse + iPad Touch)
+  // Pointer-based Drag & Drop (Drop on Stage Pills OR Reorder inside Lane Grid)
   // ============================================================================
   const startCardDrag = (
     e: React.PointerEvent,
@@ -370,47 +366,74 @@ export default function CocinaPage() {
       const cur = dragRef.current;
       if (!cur) return;
 
-      const colEls = Array.from(
-        document.querySelectorAll<HTMLElement>("[data-kanban-col]")
-      ).filter((el) => el.offsetParent !== null);
-
       let matchedStage: KitchenStage = cur.overStage;
-      let bestDist = Infinity;
+      let hitTopDropPill = false;
 
-      for (const col of colEls) {
-        const r = col.getBoundingClientRect();
-        const stageName = col.dataset.kanbanCol as KitchenStage;
+      // 1. Check top Stage Bar drop zones first (works even for empty stages!)
+      const dropPills = Array.from(
+        document.querySelectorAll<HTMLElement>("[data-stage-drop-pill]")
+      );
+      for (const pill of dropPills) {
+        const r = pill.getBoundingClientRect();
         if (
-          e.clientX >= r.left &&
-          e.clientX <= r.right &&
-          e.clientY >= r.top - 40 &&
-          e.clientY <= r.bottom + 80
+          e.clientX >= r.left - 6 &&
+          e.clientX <= r.right + 6 &&
+          e.clientY >= r.top - 10 &&
+          e.clientY <= r.bottom + 10
         ) {
-          matchedStage = stageName;
-          bestDist = 0;
+          matchedStage = pill.dataset.stageDropPill as KitchenStage;
+          hitTopDropPill = true;
           break;
-        }
-        const centerX = r.left + r.width / 2;
-        const dist = Math.abs(e.clientX - centerX);
-        if (dist < bestDist) {
-          bestDist = dist;
-          matchedStage = stageName;
         }
       }
 
-      const targetColEl = colEls.find(
-        (c) => c.dataset.kanbanCol === matchedStage
+      // 2. Otherwise hit-test lane sections
+      if (!hitTopDropPill) {
+        const laneEls = Array.from(
+          document.querySelectorAll<HTMLElement>("[data-kanban-col]")
+        );
+        let bestDist = Infinity;
+        for (const lane of laneEls) {
+          const r = lane.getBoundingClientRect();
+          const st = lane.dataset.kanbanCol as KitchenStage;
+          if (e.clientY >= r.top - 16 && e.clientY <= r.bottom + 16) {
+            matchedStage = st;
+            bestDist = 0;
+            break;
+          }
+          const dist = Math.min(
+            Math.abs(e.clientY - r.top),
+            Math.abs(e.clientY - r.bottom)
+          );
+          if (dist < bestDist) {
+            bestDist = dist;
+            matchedStage = st;
+          }
+        }
+      }
+
+      // 3. Compute insertion index inside matched stage (2D-aware for 2-col grids!)
+      const targetLane = document.querySelector<HTMLElement>(
+        `[data-kanban-col="${matchedStage}"]`
       );
-      let overIndex = 0;
-      if (targetColEl) {
+      let overIndex = kitchenByStage[matchedStage].filter(
+        (o) => o.id !== cur.orderId
+      ).length;
+
+      if (targetLane && !hitTopDropPill) {
         const cardEls = Array.from(
-          targetColEl.querySelectorAll<HTMLElement>("[data-kanban-card-id]")
+          targetLane.querySelectorAll<HTMLElement>("[data-kanban-card-id]")
         ).filter((el) => el.dataset.kanbanCardId !== cur.orderId);
 
         overIndex = cardEls.length;
         for (let i = 0; i < cardEls.length; i++) {
           const cr = cardEls[i].getBoundingClientRect();
-          if (e.clientY < cr.top + cr.height / 2) {
+          const sameRow = e.clientY >= cr.top - 12 && e.clientY <= cr.bottom + 12;
+          if (e.clientY < cr.top) {
+            overIndex = i;
+            break;
+          }
+          if (sameRow && e.clientX < cr.left + cr.width / 2) {
             overIndex = i;
             break;
           }
@@ -447,7 +470,7 @@ export default function CocinaPage() {
       window.removeEventListener("pointerup", finishDrag);
       window.removeEventListener("pointercancel", finishDrag);
     };
-  }, [dragState !== null, moveKitchenOrder]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [dragState !== null, kitchenByStage, moveKitchenOrder]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const draggedOrder = useMemo(
     () =>
@@ -457,15 +480,21 @@ export default function CocinaPage() {
     [dragState, seasonOrders]
   );
 
-  const visibleDesktopStages: KitchenStage[] = useMemo(() => {
-    if (stageFilter === "all") return KITCHEN_STAGES;
-    return KITCHEN_STAGES.filter((st) => st === stageFilter);
-  }, [stageFilter]);
-
-  const isSingleStageFocus = visibleDesktopStages.length === 1;
+  // Visible lanes in Cocina view:
+  // - When filtering a specific stage: show just that stage
+  // - When viewing "all": show stages that have orders (plus all 3 cleanly while dragging so you can see where to drop!)
+  const visibleLanes = useMemo(() => {
+    if (stageFilter !== "all") {
+      return [stageFilter as KitchenStage];
+    }
+    if (dragState) {
+      return LANE_DISPLAY_ORDER;
+    }
+    return LANE_DISPLAY_ORDER.filter((st) => kitchenByStage[st].length > 0);
+  }, [stageFilter, dragState, kitchenByStage]);
 
   // ============================================================================
-  // Clean, Zero-Clutter Comanda Card (Tap anywhere to open Full-Screen Focus Mode)
+  // Spacious, Breathable Comanda Card (ONLY 4 Calm Elements — Tap for Focus Mode)
   // ============================================================================
   const renderComandaCard = (ord: Order, stage: KitchenStage, idx: number) => {
     const cli = clients.find((c) => c.id === ord.clientId);
@@ -478,27 +507,12 @@ export default function CocinaPage() {
     const isExiting = exitingIds.has(ord.id);
     const isLanded = landedId === ord.id;
 
-    const totalIngs = blocks.reduce((s, b) => s + b.ingredients.length, 0);
-    const checkedIngs = blocks.reduce(
-      (s, b) =>
-        s +
-        b.ingredients.filter((ing) =>
-          checkedIngKeys.has(`${ord.id}:${ing.key}`)
-        ).length,
-      0
-    );
-    const ingPct =
-      totalIngs > 0 ? Math.round((checkedIngs / totalIngs) * 100) : 0;
-
-    const visibleDishes = blocks.slice(0, 3);
-    const hiddenDishCount = Math.max(0, blocks.length - visibleDishes.length);
-
     return (
       <article
         key={ord.id}
         data-kanban-card-id={ord.id}
         onClick={() => setSelectedOrderId(ord.id)}
-        className={`cursor-pointer group relative rounded-2xl bg-white border border-slate-200/90 shadow-xs overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-indigo-300/80 ${
+        className={`cursor-pointer group rounded-2xl bg-white border border-slate-200/85 shadow-xs overflow-hidden flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-slate-300 ${
           isDraggingThis
             ? "opacity-25 scale-[0.98] ring-2 ring-dashed ring-slate-300"
             : isExiting
@@ -508,178 +522,129 @@ export default function CocinaPage() {
             : "comanda-enter"
         }`}
       >
-        {/* Top Stage Color Strip */}
-        <div className={`h-1.5 w-full ${meta.barClass}`} />
+        <div>
+          {/* Slim Stage Accent Bar */}
+          <div className={`h-1 w-full ${meta.barClass}`} />
 
-        <div className="p-3.5 space-y-2.5">
-          {/* Row 1: Drag Grip #N + Compact Date/Time + Focus Hint */}
-          <div className="flex items-center justify-between gap-2">
-            <button
-              type="button"
-              onClick={(e) => e.stopPropagation()}
-              onPointerDown={(e) => startCardDrag(e, ord, stage, idx)}
-              title="Arrastra para mover o priorizar"
-              aria-label="Arrastrar comanda"
-              className="touch-none select-none cursor-grab active:cursor-grabbing h-7 px-1.5 rounded-lg bg-slate-100 text-slate-500 hover:bg-slate-200/80 hover:text-slate-900 active:scale-95 flex items-center gap-0.5 transition-all shrink-0"
-            >
-              <GripVertical className="h-3.5 w-3.5" />
-              <span className="text-[11px] font-bold text-slate-700 tabular-nums pr-0.5">
-                #{idx + 1}
-              </span>
-            </button>
+          <div className="p-5 space-y-3.5">
+            {/* Row 1: Drag Priority Handle + Client Name + Delivery Time */}
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <button
+                  type="button"
+                  onClick={(e) => e.stopPropagation()}
+                  onPointerDown={(e) => startCardDrag(e, ord, stage, idx)}
+                  title="Arrastra para mover o cambiar prioridad"
+                  aria-label="Arrastrar comanda"
+                  className="touch-none select-none cursor-grab active:cursor-grabbing h-8 px-2 rounded-lg bg-slate-100 text-slate-500 hover:bg-slate-200/80 hover:text-slate-900 active:scale-95 flex items-center gap-0.5 shrink-0 transition-all"
+                >
+                  <GripVertical className="h-3.5 w-3.5" />
+                  <span className="text-xs font-bold text-slate-700 tabular-nums">
+                    {idx + 1}
+                  </span>
+                </button>
+                <h3 className="text-base font-bold text-slate-900 truncate">
+                  {cli?.name ?? "Cliente"}
+                </h3>
+              </div>
 
-            <div className="flex items-center gap-1.5 min-w-0">
-              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 tabular-nums truncate">
-                <Clock className="h-3 w-3 text-slate-400 shrink-0" />
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 tabular-nums shrink-0 pt-1">
+                <Clock className="h-3.5 w-3.5 text-slate-400" />
                 {formatDayMonth(ord.deliveryDate)}
                 {ord.deliveryTime ? ` · ${ord.deliveryTime}` : ""}
               </span>
-              <Maximize2 className="h-3.5 w-3.5 text-slate-300 group-hover:text-indigo-500 transition-colors shrink-0" />
             </div>
-          </div>
 
-          {/* Row 2: Client Name + Compact Meta */}
-          <div className="space-y-0.5">
-            <h3 className="text-sm font-bold text-slate-900 leading-snug truncate">
-              {cli?.name ?? "Cliente"}
-            </h3>
-            <div className="flex items-center gap-2 text-[11px] text-slate-400">
-              <span className="inline-flex items-center gap-1">
-                {ord.deliveryType === "delivery" ? (
-                  <>
-                    <Truck className="h-3 w-3 text-indigo-500" />
-                    Envío
-                  </>
-                ) : (
-                  <>
-                    <Store className="h-3 w-3" />
-                    Recoge
-                  </>
-                )}
-              </span>
-              {hasAlert && (
-                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200/90 text-[10px] font-semibold text-amber-800">
-                  <AlertTriangle className="h-2.5 w-2.5 text-amber-600" />
-                  {alerts.dietary ? "Alergia" : "Nota"}
-                </span>
+            {/* Row 2: Clean Dish Lines (Generous Typography, Zero Clutter) */}
+            <div className="space-y-1.5 pl-0.5">
+              {blocks.slice(0, 3).map((b) => (
+                <p
+                  key={b.key}
+                  className="text-sm text-slate-700 leading-snug flex items-baseline gap-2"
+                >
+                  <span className="font-bold text-slate-900 tabular-nums shrink-0">
+                    {formatKitchenQty(b.multiplier)}×
+                  </span>
+                  <span className="font-medium truncate">{b.title}</span>
+                </p>
+              ))}
+              {blocks.length > 3 && (
+                <p className="text-xs font-semibold text-indigo-600">
+                  +{blocks.length - 3} platillos más
+                </p>
               )}
             </div>
           </div>
+        </div>
 
-          {/* Row 3: Clean Dishes List ONLY (Zero Ingredient Clutter) */}
-          <div className="pt-2 border-t border-slate-100 space-y-1.5">
-            {visibleDishes.map((b) => (
-              <div key={b.key} className="flex items-baseline gap-2 min-w-0">
-                <span className="text-[11px] font-bold px-1.5 py-0.5 rounded bg-slate-900 text-white tabular-nums shrink-0">
-                  {formatKitchenQty(b.multiplier)}×
-                </span>
-                <span className="text-xs font-semibold text-slate-800 leading-snug line-clamp-1">
-                  {b.title}
-                </span>
-              </div>
-            ))}
-            {hiddenDishCount > 0 && (
-              <p className="text-[11px] font-semibold text-indigo-600 pl-7">
-                +{hiddenDishCount} platillo{hiddenDishCount > 1 ? "s" : ""} más
-              </p>
+        {/* Row 3: Calm Footer (Modality/Alert Left · ONE Clear Action Right) */}
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="px-5 py-3.5 border-t border-slate-100 bg-slate-50/50 flex items-center justify-between gap-3"
+        >
+          <div className="flex items-center gap-2 text-xs text-slate-400 min-w-0">
+            <span className="inline-flex items-center gap-1 shrink-0">
+              {ord.deliveryType === "delivery" ? (
+                <>
+                  <Truck className="h-3.5 w-3.5 text-indigo-500" />
+                  Envío
+                </>
+              ) : (
+                <>
+                  <Store className="h-3.5 w-3.5" />
+                  Recoge
+                </>
+              )}
+            </span>
+            {hasAlert && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200/80 text-[11px] font-semibold text-amber-800 shrink-0">
+                <AlertTriangle className="h-3 w-3 text-amber-600" />
+                {alerts.dietary ? "Alergia" : "Nota"}
+              </span>
             )}
           </div>
 
-          {/* Slim Mise-en-Place Progress Bar (only appears once chef starts checking items) */}
-          {checkedIngs > 0 && totalIngs > 0 && (
-            <div className="space-y-1">
-              <div className="flex items-center justify-between text-[10px] font-semibold text-emerald-700 tabular-nums">
-                <span>Mise en place</span>
-                <span>
-                  {checkedIngs}/{totalIngs}
-                </span>
-              </div>
-              <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
-                <div
-                  style={{ width: `${ingPct}%` }}
-                  className="h-full rounded-full bg-emerald-500 transition-all duration-300"
-                />
-              </div>
-            </div>
+          {stage === "queued" && (
+            <button
+              type="button"
+              onClick={() => handleQuickMoveStage(ord.id, "cooking")}
+              className="cursor-pointer h-9 px-4 rounded-xl bg-amber-500 text-white text-xs font-semibold hover:bg-amber-600 hover:shadow-sm active:scale-95 inline-flex items-center gap-1.5 shrink-0 transition-all"
+            >
+              <Flame className="h-3.5 w-3.5" />
+              Iniciar fuego
+            </button>
           )}
-
-          {/* Row 4: Clean 1-Tap Action Footer */}
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="pt-1 flex items-center gap-1.5"
-          >
-            {stage === "queued" ? (
-              <button
-                type="button"
-                onClick={() => {
-                  removeOrderFromKitchen(ord.id);
-                  showToast(`${cli?.name ?? "Pedido"} regresado a Pedidos`);
-                }}
-                title="Regresar a Pedidos"
-                aria-label="Regresar a Pedidos"
-                className="cursor-pointer h-8 w-8 rounded-lg border border-slate-200 bg-slate-50 text-slate-400 hover:text-slate-800 hover:bg-slate-100 active:scale-90 flex items-center justify-center shrink-0 transition-all"
-              >
-                <Undo2 className="h-3.5 w-3.5" />
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() =>
-                  handleQuickMoveStage(
-                    ord.id,
-                    stage === "ready" ? "cooking" : "queued"
-                  )
-                }
-                title="Etapa anterior"
-                aria-label="Etapa anterior"
-                className="cursor-pointer h-8 w-8 rounded-lg border border-slate-200 bg-slate-50 text-slate-500 hover:text-slate-900 hover:bg-slate-100 active:scale-90 flex items-center justify-center shrink-0 transition-all"
-              >
-                <ArrowLeft className="h-3.5 w-3.5" />
-              </button>
-            )}
-
-            {stage === "queued" && (
-              <button
-                type="button"
-                onClick={() => handleQuickMoveStage(ord.id, "cooking")}
-                className="cursor-pointer flex-1 h-8 px-2.5 rounded-lg bg-amber-500 text-white text-xs font-semibold hover:bg-amber-600 active:scale-[0.97] inline-flex items-center justify-center gap-1.5 transition-all"
-              >
-                <Flame className="h-3.5 w-3.5" />
-                A fuego
-              </button>
-            )}
-            {stage === "cooking" && (
-              <button
-                type="button"
-                onClick={() => handleQuickMoveStage(ord.id, "ready")}
-                className="cursor-pointer flex-1 h-8 px-2.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 active:scale-[0.97] inline-flex items-center justify-center gap-1.5 transition-all"
-              >
-                <CheckCircle2 className="h-3.5 w-3.5" />
-                Listo
-              </button>
-            )}
-            {stage === "ready" && (
-              <button
-                type="button"
-                onClick={() => handleDeliverOrder(ord)}
-                className="cursor-pointer flex-1 h-8 px-2.5 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 active:scale-[0.97] inline-flex items-center justify-center gap-1.5 transition-all"
-              >
-                <PackageCheck className="h-3.5 w-3.5 text-emerald-400" />
-                Entregar
-              </button>
-            )}
-          </div>
+          {stage === "cooking" && (
+            <button
+              type="button"
+              onClick={() => handleQuickMoveStage(ord.id, "ready")}
+              className="cursor-pointer h-9 px-4 rounded-xl bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 hover:shadow-sm active:scale-95 inline-flex items-center gap-1.5 shrink-0 transition-all"
+            >
+              <CheckCircle2 className="h-3.5 w-3.5" />
+              Marcar listo
+            </button>
+          )}
+          {stage === "ready" && (
+            <button
+              type="button"
+              onClick={() => handleDeliverOrder(ord)}
+              className="cursor-pointer h-9 px-4 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 hover:shadow-sm active:scale-95 inline-flex items-center gap-1.5 shrink-0 transition-all"
+            >
+              <PackageCheck className="h-3.5 w-3.5 text-emerald-400" />
+              Entregar
+            </button>
+          )}
         </div>
       </article>
     );
   };
 
   return (
-    <div className="space-y-4 min-w-0">
+    <div className="space-y-5 min-w-0">
       {/* Floating Confirmation Toast */}
       {toast && (
         <div className="fixed top-4 left-1/2 -translate-x-1/2 lg:left-[calc(50%+8rem)] z-50 kitchen-toast-in pointer-events-auto">
-          <div className="flex items-center gap-2.5 pl-3.5 pr-2.5 py-2 rounded-full bg-slate-900 text-white shadow-2xl border border-slate-700/80 text-xs font-medium">
+          <div className="flex items-center gap-2.5 pl-4 pr-2.5 py-2 rounded-full bg-slate-900 text-white shadow-2xl border border-slate-700/80 text-xs font-medium">
             <span className="h-2 w-2 rounded-full bg-emerald-400 shrink-0" />
             <span className="whitespace-nowrap">{toast.message}</span>
             {toast.showGoToKitchen && view === "pedidos" && (
@@ -691,7 +656,7 @@ export default function CocinaPage() {
                 }}
                 className="cursor-pointer px-2.5 py-1 rounded-full bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-[11px] font-semibold text-white inline-flex items-center gap-1 transition-all"
               >
-                Cocina
+                Ver Cocina
                 <ArrowRight className="h-3 w-3" />
               </button>
             )}
@@ -700,7 +665,7 @@ export default function CocinaPage() {
       )}
 
       {/* Header */}
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-3">
         <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900">
           Cocina
         </h1>
@@ -710,7 +675,7 @@ export default function CocinaPage() {
             setBatchesClosing(false);
             setBatchesOpen(true);
           }}
-          className="cursor-pointer h-8 px-3 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-300 hover:text-slate-900 active:scale-95 inline-flex items-center gap-1.5 transition-all"
+          className="cursor-pointer h-9 px-3.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-300 hover:text-slate-900 active:scale-95 inline-flex items-center gap-1.5 transition-all"
         >
           <Layers className="h-3.5 w-3.5 text-indigo-600" />
           Lotes ({batches.length})
@@ -728,7 +693,7 @@ export default function CocinaPage() {
         <button
           type="button"
           onClick={() => setView("cocina")}
-          className={`cursor-pointer relative z-10 h-9 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors duration-200 ${
+          className={`cursor-pointer relative z-10 h-10 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors duration-200 ${
             view === "cocina"
               ? "text-slate-900"
               : "text-slate-500 hover:text-slate-800"
@@ -753,7 +718,7 @@ export default function CocinaPage() {
         <button
           type="button"
           onClick={() => setView("pedidos")}
-          className={`cursor-pointer relative z-10 h-9 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors duration-200 ${
+          className={`cursor-pointer relative z-10 h-10 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors duration-200 ${
             view === "pedidos"
               ? "text-slate-900"
               : "text-slate-500 hover:text-slate-800"
@@ -780,252 +745,149 @@ export default function CocinaPage() {
       </div>
 
       {/* ================= VIEW CONTENT ================= */}
-      <div key={view} className="animate-tab-enter space-y-3.5">
+      <div key={view} className="animate-tab-enter space-y-5">
         {view === "cocina" ? (
-          /* ================= VIEW 1: CLEAN 3-COLUMN KANBAN ================= */
-          totalInKitchen === 0 ? (
-            <div className="rounded-2xl bg-white border border-slate-200 p-10 text-center space-y-3">
-              <div className="h-12 w-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
-                <ChefHat className="h-6 w-6" />
-              </div>
-              <p className="text-sm font-semibold text-slate-900">
-                Sin comandas en cocina
-              </p>
-              {allPendingOrders.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setView("pedidos")}
-                  className="cursor-pointer h-9 px-4 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-indigo-600 active:scale-95 inline-flex items-center gap-1.5 transition-all"
-                >
-                  Ver {allPendingOrders.length} en Pedidos
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </div>
-          ) : (
-            <>
-              {/* Mobile Stage Switcher (iPhone vertical: 1 full-width column at a time) */}
-              <div className="grid grid-cols-3 gap-1.5 md:hidden">
-                {KITCHEN_STAGES.map((st) => {
-                  const meta = KITCHEN_STAGE_META[st];
-                  const active = mobileStage === st;
-                  const count = kitchenByStage[st].length;
-                  return (
-                    <button
-                      key={st}
-                      type="button"
-                      onClick={() => setMobileStage(st)}
-                      className={`cursor-pointer h-9 px-2 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1.5 active:scale-95 transition-all ${
-                        active
-                          ? meta.activePillClass
-                          : "bg-white text-slate-600 border-slate-200"
-                      }`}
-                    >
+          /* ================= VIEW 1: SPACIOUS STAGE LANES + DROP-BAR ================= */
+          <>
+            {/* Interactive 3-Stage Bar (Tap to filter · Drop a dragged card onto any stage!) */}
+            <div className="grid grid-cols-3 gap-2.5">
+              {KITCHEN_STAGES.map((st) => {
+                const meta = KITCHEN_STAGE_META[st];
+                const count = kitchenByStage[st].length;
+                const isSelected = stageFilter === st;
+                const isDragHover =
+                  dragState !== null && dragState.overStage === st;
+
+                return (
+                  <button
+                    key={st}
+                    type="button"
+                    data-stage-drop-pill={st}
+                    onClick={() =>
+                      setStageFilter((prev) => (prev === st ? "all" : st))
+                    }
+                    className={`cursor-pointer h-12 px-3.5 rounded-2xl border flex items-center justify-between gap-2 active:scale-[0.98] transition-all duration-200 ${
+                      isDragHover
+                        ? `${meta.dropRingClass} scale-[1.02] shadow-md`
+                        : isSelected
+                        ? `${meta.activePillClass}`
+                        : dragState
+                        ? "bg-white border-dashed border-slate-300 text-slate-700"
+                        : "bg-white border-slate-200/90 text-slate-700 hover:border-slate-300 hover:shadow-2xs"
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold truncate">
                       <span
-                        className={`h-2 w-2 rounded-full ${
-                          active ? "bg-white" : meta.dotClass
+                        className={`h-2.5 w-2.5 rounded-full shrink-0 ${
+                          isSelected && !isDragHover
+                            ? "bg-white"
+                            : meta.dotClass
+                        } ${
+                          st === "cooking" && count > 0 ? "animate-pulse" : ""
                         }`}
                       />
-                      <span>{meta.shortLabel}</span>
-                      <span className="tabular-nums opacity-80">{count}</span>
-                    </button>
-                  );
-                })}
-              </div>
+                      <span className="truncate">{meta.shortLabel}</span>
+                    </span>
+                    <span
+                      className={`text-sm font-bold tabular-nums shrink-0 ${
+                        isSelected && !isDragHover
+                          ? "text-white"
+                          : "text-slate-900"
+                      }`}
+                    >
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
 
-              {/* Mobile Single Active Column */}
-              <div className="md:hidden">
-                {(() => {
-                  const stage = mobileStage;
+            {totalInKitchen === 0 ? (
+              <div className="rounded-3xl bg-white border border-slate-200/90 p-12 text-center space-y-3">
+                <div className="h-12 w-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+                  <ChefHat className="h-6 w-6" />
+                </div>
+                <p className="text-base font-semibold text-slate-900">
+                  Cocina despejada
+                </p>
+                {allPendingOrders.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setView("pedidos")}
+                    className="cursor-pointer h-10 px-5 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-indigo-600 active:scale-95 inline-flex items-center gap-2 transition-all"
+                  >
+                    Ver {allPendingOrders.length} en Pedidos
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-6">
+                {visibleLanes.map((stage) => {
                   const meta = KITCHEN_STAGE_META[stage];
                   const stageOrders = kitchenByStage[stage];
                   const isDropTarget =
                     dragState !== null && dragState.overStage === stage;
-                  const nonDraggedOrders = dragState
-                    ? stageOrders.filter((o) => o.id !== dragState.orderId)
-                    : stageOrders;
 
                   return (
                     <section
                       key={stage}
                       data-kanban-col={stage}
-                      className={`rounded-2xl border p-3 space-y-2.5 animate-tab-enter transition-all ${
+                      className={`space-y-3 rounded-3xl transition-all duration-200 ${
                         isDropTarget
-                          ? meta.dropRingClass
-                          : "bg-slate-100/80 border-slate-200/80"
+                          ? `p-4 border ${meta.dropRingClass}`
+                          : dragState
+                          ? "p-4 border border-dashed border-slate-300/80 bg-slate-100/40"
+                          : ""
                       }`}
                     >
-                      {stageOrders.length === 0 ? (
-                        <div className="min-h-[120px] rounded-xl border border-dashed border-slate-300 bg-white/50 flex items-center justify-center text-xs text-slate-400">
-                          Vacío
-                        </div>
-                      ) : (
-                        stageOrders.map((ord, idx) => {
-                          const nonDragIdx = nonDraggedOrders.findIndex(
-                            (x) => x.id === ord.id
-                          );
-                          const showSlotBefore =
-                            isDropTarget &&
-                            dragState !== null &&
-                            ord.id !== dragState.orderId &&
-                            nonDragIdx === dragState.overIndex;
-
-                          return (
-                            <React.Fragment key={ord.id}>
-                              {showSlotBefore && (
-                                <div className="flex items-center gap-1.5 py-1">
-                                  <span
-                                    className={`h-2 w-2 rounded-full ${meta.barClass}`}
-                                  />
-                                  <div
-                                    className={`h-1 flex-1 rounded-full ${meta.barClass}`}
-                                  />
-                                </div>
-                              )}
-                              {renderComandaCard(ord, stage, idx)}
-                            </React.Fragment>
-                          );
-                        })
-                      )}
-                      {isDropTarget &&
-                        dragState !== null &&
-                        dragState.overIndex >= nonDraggedOrders.length && (
-                          <div className="flex items-center gap-1.5 py-1">
-                            <span
-                              className={`h-2 w-2 rounded-full ${meta.barClass}`}
-                            />
-                            <div
-                              className={`h-1 flex-1 rounded-full ${meta.barClass}`}
-                            />
-                          </div>
-                        )}
-                    </section>
-                  );
-                })()}
-              </div>
-
-              {/* iPad Landscape & Desktop: ALL 3 COLUMNS FIT 100% SIDE-BY-SIDE (ZERO OVERFLOW!) */}
-              <div
-                className={`hidden md:grid gap-3 lg:gap-3.5 items-start ${
-                  isSingleStageFocus ? "grid-cols-1" : "grid-cols-3"
-                }`}
-              >
-                {visibleDesktopStages.map((stage) => {
-                  const meta = KITCHEN_STAGE_META[stage];
-                  const stageOrders = kitchenByStage[stage];
-                  const isDropTarget =
-                    dragState !== null && dragState.overStage === stage;
-                  const nonDraggedOrders = dragState
-                    ? stageOrders.filter((o) => o.id !== dragState.orderId)
-                    : stageOrders;
-
-                  return (
-                    <section
-                      key={stage}
-                      data-kanban-col={stage}
-                      className={`min-w-0 rounded-2xl border p-3 flex flex-col gap-2.5 transition-all duration-200 ${
-                        isDropTarget
-                          ? meta.dropRingClass
-                          : "bg-slate-100/80 border-slate-200/80"
-                      }`}
-                    >
-                      {/* Crisp Minimal Column Header */}
-                      <div className="flex items-center justify-between gap-2 px-1">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span
-                            className={`h-2.5 w-2.5 rounded-full shrink-0 ${meta.dotClass} ${
-                              stage === "cooking" && stageOrders.length > 0
-                                ? "animate-pulse"
-                                : ""
-                            }`}
-                          />
-                          <h2 className="text-xs sm:text-sm font-bold text-slate-900 truncate">
-                            {meta.shortLabel}
-                          </h2>
-                        </div>
+                      {/* Calm Section Heading */}
+                      <div className="flex items-center gap-2.5 px-1">
                         <span
-                          className={`text-[11px] font-bold px-2 py-0.5 rounded-full border tabular-nums shrink-0 ${meta.badgeClass}`}
-                        >
+                          className={`h-2.5 w-2.5 rounded-full shrink-0 ${meta.dotClass} ${
+                            stage === "cooking" && stageOrders.length > 0
+                              ? "animate-pulse"
+                              : ""
+                          }`}
+                        />
+                        <h2 className="text-sm font-bold text-slate-900">
+                          {meta.label}
+                        </h2>
+                        <span className="text-xs font-semibold text-slate-400 tabular-nums">
                           {stageOrders.length}
                         </span>
                       </div>
 
-                      {/* Column Cards */}
-                      <div
-                        className={
-                          isSingleStageFocus
-                            ? "grid grid-cols-2 lg:grid-cols-3 gap-3"
-                            : "flex flex-col gap-2.5 min-h-[140px]"
-                        }
-                      >
-                        {stageOrders.length === 0 && !isDropTarget && (
-                          <div className="flex-1 min-h-[120px] rounded-xl border border-dashed border-slate-300/80 bg-white/50 flex items-center justify-center text-xs text-slate-400">
-                            Vacío
-                          </div>
-                        )}
-
-                        {stageOrders.map((ord, idx) => {
-                          const nonDragIdx = nonDraggedOrders.findIndex(
-                            (x) => x.id === ord.id
-                          );
-                          const showSlotBefore =
-                            isDropTarget &&
-                            dragState !== null &&
-                            ord.id !== dragState.orderId &&
-                            nonDragIdx === dragState.overIndex;
-
-                          return (
-                            <React.Fragment key={ord.id}>
-                              {showSlotBefore && (
-                                <div className="flex items-center gap-1 py-0.5">
-                                  <span
-                                    className={`h-2 w-2 rounded-full shrink-0 ${meta.barClass}`}
-                                  />
-                                  <div
-                                    className={`h-1 flex-1 rounded-full ${meta.barClass}`}
-                                  />
-                                  <span
-                                    className={`h-2 w-2 rounded-full shrink-0 ${meta.barClass}`}
-                                  />
-                                </div>
-                              )}
-                              {renderComandaCard(ord, stage, idx)}
-                            </React.Fragment>
-                          );
-                        })}
-
-                        {isDropTarget &&
-                          dragState !== null &&
-                          dragState.overIndex >= nonDraggedOrders.length && (
-                            <div className="flex items-center gap-1 py-1">
-                              <span
-                                className={`h-2 w-2 rounded-full shrink-0 ${meta.barClass}`}
-                              />
-                              <div
-                                className={`h-1 flex-1 rounded-full ${meta.barClass}`}
-                              />
-                              <span
-                                className={`h-2 w-2 rounded-full shrink-0 ${meta.barClass}`}
-                              />
-                            </div>
+                      {stageOrders.length === 0 ? (
+                        <div className="h-24 rounded-2xl border border-dashed border-slate-300/90 bg-white/60 flex items-center justify-center text-xs font-medium text-slate-400">
+                          {dragState
+                            ? `Suelta aquí para mover a ${meta.shortLabel}`
+                            : `Sin comandas en ${meta.shortLabel.toLowerCase()}`}
+                        </div>
+                      ) : (
+                        /* Spacious 2-Column Grid of Large Breathable Cards */
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          {stageOrders.map((ord, idx) =>
+                            renderComandaCard(ord, stage, idx)
                           )}
-                      </div>
+                        </div>
+                      )}
                     </section>
                   );
                 })}
               </div>
-            </>
-          )
+            )}
+          </>
         ) : (
           /* ================= VIEW 2: PEDIDOS POR MANDAR A COCINA ================= */
-          <div className="space-y-3.5">
+          <div className="space-y-4">
             {allPendingOrders.filter((o) => o.status === "confirmed").length >
               1 && (
               <div className="flex justify-end">
                 <button
                   type="button"
                   onClick={handleSendAllConfirmed}
-                  className="cursor-pointer h-8 px-3.5 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-indigo-600 active:scale-95 inline-flex items-center gap-1.5 transition-all"
+                  className="cursor-pointer h-9 px-4 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-indigo-600 active:scale-95 inline-flex items-center gap-1.5 transition-all"
                 >
                   <Flame className="h-3.5 w-3.5 text-amber-400" />
                   Mandar todos los confirmados
@@ -1034,14 +896,14 @@ export default function CocinaPage() {
             )}
 
             {filteredPendingOrders.length === 0 ? (
-              <div className="rounded-2xl bg-white border border-slate-200 p-10 text-center space-y-1.5">
-                <CheckCircle2 className="h-7 w-7 text-emerald-500 mx-auto" />
-                <p className="text-sm font-semibold text-slate-900">
-                  Sin pedidos por mandar a cocina
+              <div className="rounded-3xl bg-white border border-slate-200/90 p-12 text-center space-y-2">
+                <CheckCircle2 className="h-8 w-8 text-emerald-500 mx-auto" />
+                <p className="text-base font-semibold text-slate-900">
+                  Sin pedidos pendientes
                 </p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {filteredPendingOrders.map((ord) => {
                   const cli = clients.find((c) => c.id === ord.clientId);
                   const statusMeta = ORDER_STATUS_META[ord.status];
@@ -1054,7 +916,7 @@ export default function CocinaPage() {
                     <article
                       key={ord.id}
                       onClick={() => setSelectedOrderId(ord.id)}
-                      className={`cursor-pointer group rounded-2xl bg-white border border-slate-200/90 shadow-xs overflow-hidden flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-indigo-300/80 ${
+                      className={`cursor-pointer group rounded-2xl bg-white border border-slate-200/85 shadow-xs overflow-hidden flex flex-col justify-between transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:border-slate-300 ${
                         isExiting
                           ? "comanda-exit pointer-events-none"
                           : "comanda-enter"
@@ -1062,95 +924,87 @@ export default function CocinaPage() {
                     >
                       <div>
                         <div
-                          className={`h-1.5 w-full ${
+                          className={`h-1 w-full ${
                             ord.status === "confirmed"
                               ? "bg-blue-500"
                               : "bg-slate-400"
                           }`}
                         />
-                        <div className="p-3.5 space-y-2.5">
-                          {/* Row 1: Status + Date */}
-                          <div className="flex items-center justify-between gap-2">
-                            <span
-                              className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${statusMeta.colorClass}`}
-                            >
-                              {statusMeta.label}
-                            </span>
-                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 tabular-nums">
-                              <Clock className="h-3 w-3 text-slate-400" />
+                        <div className="p-5 space-y-3.5">
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="space-y-1 min-w-0">
+                              <span
+                                className={`inline-block text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${statusMeta.colorClass}`}
+                              >
+                                {statusMeta.label}
+                              </span>
+                              <h3 className="text-base font-bold text-slate-900 truncate">
+                                {cli?.name ?? "Cliente"}
+                              </h3>
+                            </div>
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 tabular-nums shrink-0 pt-0.5">
+                              <Clock className="h-3.5 w-3.5 text-slate-400" />
                               {formatDayMonth(ord.deliveryDate)}
                               {ord.deliveryTime ? ` · ${ord.deliveryTime}` : ""}
                             </span>
                           </div>
 
-                          {/* Row 2: Client */}
-                          <div className="space-y-0.5">
-                            <div className="flex items-center justify-between gap-2">
-                              <h3 className="text-sm font-bold text-slate-900 truncate">
-                                {cli?.name ?? "Cliente"}
-                              </h3>
-                              <Maximize2 className="h-3.5 w-3.5 text-slate-300 group-hover:text-indigo-500 transition-colors shrink-0" />
-                            </div>
-                            <div className="flex items-center gap-2 text-[11px] text-slate-400">
-                              <span className="inline-flex items-center gap-1">
-                                {ord.deliveryType === "delivery" ? (
-                                  <>
-                                    <Truck className="h-3 w-3 text-indigo-500" />
-                                    Envío
-                                  </>
-                                ) : (
-                                  <>
-                                    <Store className="h-3 w-3" />
-                                    Recoge
-                                  </>
-                                )}
-                              </span>
-                              {hasAlert && (
-                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200/90 text-[10px] font-semibold text-amber-800">
-                                  <AlertTriangle className="h-2.5 w-2.5 text-amber-600" />
-                                  {alerts.dietary ? "Alergia" : "Nota"}
-                                </span>
-                              )}
-                            </div>
-                          </div>
-
-                          {/* Row 3: Clean Dishes */}
-                          <div className="pt-2 border-t border-slate-100 space-y-1.5">
+                          <div className="space-y-1.5">
                             {blocks.slice(0, 3).map((b) => (
-                              <div
+                              <p
                                 key={b.key}
-                                className="flex items-baseline gap-2 min-w-0"
+                                className="text-sm text-slate-700 leading-snug flex items-baseline gap-2"
                               >
-                                <span className="text-[11px] font-bold px-1.5 py-0.5 rounded bg-slate-900 text-white tabular-nums shrink-0">
+                                <span className="font-bold text-slate-900 tabular-nums shrink-0">
                                   {formatKitchenQty(b.multiplier)}×
                                 </span>
-                                <span className="text-xs font-semibold text-slate-800 leading-snug line-clamp-1">
+                                <span className="font-medium truncate">
                                   {b.title}
                                 </span>
-                              </div>
+                              </p>
                             ))}
                             {blocks.length > 3 && (
-                              <p className="text-[11px] font-semibold text-indigo-600 pl-7">
-                                +{blocks.length - 3} más
+                              <p className="text-xs font-semibold text-indigo-600">
+                                +{blocks.length - 3} platillos más
                               </p>
                             )}
                           </div>
                         </div>
                       </div>
 
-                      {/* Prominent "Mandar a Cocina" Button */}
                       <div
                         onClick={(e) => e.stopPropagation()}
-                        className="px-3.5 pb-3.5 pt-1"
+                        className="px-5 py-3.5 border-t border-slate-100 bg-slate-50/50 flex items-center justify-between gap-3"
                       >
+                        <div className="flex items-center gap-2 text-xs text-slate-400">
+                          <span className="inline-flex items-center gap-1">
+                            {ord.deliveryType === "delivery" ? (
+                              <>
+                                <Truck className="h-3.5 w-3.5 text-indigo-500" />
+                                Envío
+                              </>
+                            ) : (
+                              <>
+                                <Store className="h-3.5 w-3.5" />
+                                Recoge
+                              </>
+                            )}
+                          </span>
+                          {hasAlert && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200/80 text-[11px] font-semibold text-amber-800">
+                              <AlertTriangle className="h-3 w-3 text-amber-600" />
+                              {alerts.dietary ? "Alergia" : "Nota"}
+                            </span>
+                          )}
+                        </div>
+
                         <button
                           type="button"
                           onClick={() => handleSendToKitchen(ord)}
-                          className="cursor-pointer w-full h-10 px-4 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-indigo-600 hover:-translate-y-0.5 hover:shadow-md active:scale-[0.97] inline-flex items-center justify-center gap-2 transition-all duration-200"
+                          className="cursor-pointer h-10 px-5 rounded-xl bg-slate-900 text-white text-xs font-semibold hover:bg-indigo-600 hover:-translate-y-0.5 hover:shadow-md active:scale-95 inline-flex items-center gap-2 shrink-0 transition-all duration-200"
                         >
                           <Flame className="h-4 w-4 text-amber-400" />
                           Mandar a Cocina
-                          <ArrowRight className="h-3.5 w-3.5" />
                         </button>
                       </div>
                     </article>
@@ -1166,10 +1020,10 @@ export default function CocinaPage() {
       {dragState && draggedOrder && (
         <div
           style={{
-            width: dragState.width,
+            width: Math.min(dragState.width, 360),
             transform: `translate3d(${dragState.x - dragState.offsetX}px, ${
               dragState.y - dragState.offsetY
-            }px, 0) rotate(1.5deg) scale(1.03)`,
+            }px, 0) rotate(1.4deg) scale(1.02)`,
           }}
           className="fixed top-0 left-0 z-50 pointer-events-none select-none will-change-transform"
         >
@@ -1179,34 +1033,21 @@ export default function CocinaPage() {
                 KITCHEN_STAGE_META[dragState.overStage].barClass
               }`}
             />
-            <div className="p-3.5 space-y-1.5">
-              <div className="flex items-center justify-between gap-2 text-[11px]">
+            <div className="p-4 space-y-1.5">
+              <div className="flex items-center justify-between gap-2 text-xs">
                 <span className="font-bold text-indigo-600 inline-flex items-center gap-1">
                   <GripVertical className="h-3.5 w-3.5" />
-                  {KITCHEN_STAGE_META[dragState.overStage].shortLabel} #
+                  {KITCHEN_STAGE_META[dragState.overStage].label} #
                   {dragState.overIndex + 1}
                 </span>
                 <span className="text-slate-500 font-semibold tabular-nums">
                   {formatDayMonth(draggedOrder.deliveryDate)}
                 </span>
               </div>
-              <p className="text-sm font-bold text-slate-900 truncate">
+              <p className="text-base font-bold text-slate-900 truncate">
                 {clients.find((c) => c.id === draggedOrder.clientId)?.name ??
                   "Cliente"}
               </p>
-              {(blocksByOrderId.get(draggedOrder.id) ?? [])
-                .slice(0, 2)
-                .map((b) => (
-                  <p
-                    key={b.key}
-                    className="text-xs text-slate-600 truncate"
-                  >
-                    <strong className="text-slate-900">
-                      {formatKitchenQty(b.multiplier)}×
-                    </strong>{" "}
-                    {b.title}
-                  </p>
-                ))}
             </div>
           </div>
         </div>
@@ -1235,7 +1076,7 @@ export default function CocinaPage() {
         onClose={() => setSelectedOrderId(null)}
       />
 
-      {/* ================= AGGREGATED BATCHES MODAL ================= */}
+      {/* ================= SEPARATE DEDICATED BATCHES MODAL ================= */}
       {batchesOpen && (
         <div
           onClick={closeBatchesModal}
@@ -1251,7 +1092,7 @@ export default function CocinaPage() {
               batchesClosing ? "modal-card-out" : "modal-card-in"
             }`}
           >
-            <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0">
+            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0">
               <div className="flex items-center gap-3 min-w-0">
                 <div className="h-9 w-9 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-100 flex items-center justify-center shrink-0">
                   <UtensilsCrossed className="h-4 w-4" />
@@ -1261,7 +1102,7 @@ export default function CocinaPage() {
                     Totales a cocinar ({batches.length})
                   </h2>
                   <p className="text-[11px] text-slate-500 truncate">
-                    Suma acumulada de todos los pedidos activos
+                    Suma acumulada de tus pedidos activos
                   </p>
                 </div>
               </div>
