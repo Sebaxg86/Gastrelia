@@ -31,6 +31,7 @@ import {
   formatMXN,
   formatShortDate,
   getOrderPaidAmount,
+  getOrderPaymentStatus,
   type Order,
   type OrderStatus,
   type PaymentMethod,
@@ -61,6 +62,9 @@ const STATUS_DOT_MAP: Record<OrderStatus, string> = {
 
 const STATUS_FILTER_OPTIONS = [
   { value: "all", label: "Todos los pedidos", dotClass: "bg-slate-400" },
+  { value: "delivered_unpaid", label: "Entregados sin liquidar", dotClass: "bg-amber-500" },
+  { value: "unpaid", label: "Con saldo pendiente", dotClass: "bg-rose-500" },
+  { value: "paid", label: "Liquidados", dotClass: "bg-emerald-500" },
   ...(Object.keys(ORDER_STATUS_META) as OrderStatus[]).map((st) => ({
     value: st,
     label: ORDER_STATUS_META[st].label,
@@ -119,6 +123,7 @@ export default function PedidosPage() {
   const [detailClosing, setDetailClosing] = useState(false);
   const prevOrderIdRef = useRef<string | null>(null);
   const [modalTab, setModalTab] = useState<"summary" | "payments">("summary");
+  const [modalTabAnimated, setModalTabAnimated] = useState(false);
 
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [editingOrder, setEditingOrder] = useState<Order | null>(null);
@@ -162,6 +167,7 @@ export default function PedidosPage() {
     if (liveActiveOrder) {
       if (liveActiveOrder.id !== prevOrderIdRef.current) {
         setModalTab("summary");
+        setModalTabAnimated(false);
         setPayAmount("");
       }
       prevOrderIdRef.current = liveActiveOrder.id;
@@ -195,7 +201,20 @@ export default function PedidosPage() {
   const seasonOrders = useMemo(() => {
     return orders
       .filter((o) => !activeSeason || o.seasonId === activeSeason.id)
-      .filter((o) => statusFilter === "all" || o.status === statusFilter)
+      .filter((o) => {
+        if (statusFilter === "all") return true;
+        const pay = getOrderPaymentStatus(o);
+        if (statusFilter === "unpaid") {
+          return o.status !== "cancelled" && pay.balance > 0;
+        }
+        if (statusFilter === "delivered_unpaid") {
+          return o.status === "delivered" && pay.balance > 0;
+        }
+        if (statusFilter === "paid") {
+          return o.status !== "cancelled" && pay.state === "paid";
+        }
+        return o.status === statusFilter;
+      })
       .sort((a, b) =>
         (a.deliveryDate ?? "9999").localeCompare(b.deliveryDate ?? "9999")
       );
@@ -368,9 +387,10 @@ export default function PedidosPage() {
                 <tbody className="divide-y divide-slate-100">
                   {seasonOrders.map((ord) => {
                     const cli = clients.find((c) => c.id === ord.clientId);
-                    const paid = getOrderPaidAmount(ord);
-                    const balance = Math.max(0, ord.totalAmount - paid);
+                    const pay = getOrderPaymentStatus(ord);
                     const meta = ORDER_STATUS_META[ord.status];
+                    const isDeliveredUnpaid =
+                      ord.status === "delivered" && pay.balance > 0;
 
                     return (
                       <tr
@@ -411,12 +431,33 @@ export default function PedidosPage() {
                         <td className="py-4 px-2 text-right font-semibold text-slate-900 tabular-nums whitespace-nowrap">
                           {formatMXN(ord.totalAmount)}
                         </td>
-                        <td
-                          className={`py-4 pl-2 pr-5 text-right font-semibold tabular-nums whitespace-nowrap ${
-                            balance === 0 ? "text-emerald-600" : "text-rose-600"
-                          }`}
-                        >
-                          {balance === 0 ? "Pagado" : formatMXN(balance)}
+                        <td className="py-4 pl-2 pr-5 text-right whitespace-nowrap">
+                          {ord.status === "cancelled" ? (
+                            <span className="text-xs font-medium text-slate-400">
+                              Cancelado
+                            </span>
+                          ) : pay.state === "paid" ? (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-700 text-[11px] font-bold">
+                              Liquidado
+                            </span>
+                          ) : isDeliveredUnpaid ? (
+                            <div className="inline-flex flex-col items-end">
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold tabular-nums">
+                                Cobrar {formatMXN(pay.balance)}
+                              </span>
+                            </div>
+                          ) : (
+                            <div className="inline-flex flex-col items-end">
+                              <span className="font-semibold text-rose-600 tabular-nums">
+                                {formatMXN(pay.balance)}
+                              </span>
+                              {pay.state === "partial" && (
+                                <span className="text-[10px] font-medium text-slate-400 tabular-nums">
+                                  Abonado {pay.pct}%
+                                </span>
+                              )}
+                            </div>
+                          )}
                         </td>
                       </tr>
                     );
@@ -566,7 +607,10 @@ export default function PedidosPage() {
                     />
                     <button
                       type="button"
-                      onClick={() => setModalTab("summary")}
+                      onClick={() => {
+                        setModalTabAnimated(true);
+                        setModalTab("summary");
+                      }}
                       className={`cursor-pointer relative z-10 h-9 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors ${
                         modalTab === "summary"
                           ? "text-slate-900"
@@ -578,7 +622,10 @@ export default function PedidosPage() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => setModalTab("payments")}
+                      onClick={() => {
+                        setModalTabAnimated(true);
+                        setModalTab("payments");
+                      }}
                       className={`cursor-pointer relative z-10 h-9 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors ${
                         modalTab === "payments"
                           ? "text-slate-900"
@@ -594,15 +641,82 @@ export default function PedidosPage() {
                 {/* Scrollable Body */}
                 <div
                   key={modalTab}
-                  className="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-4 animate-tab-enter"
+                  className={`flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-4 ${
+                    modalTabAnimated ? "animate-tab-enter" : ""
+                  }`}
                 >
                   {modalTab === "summary" ? (
                     <>
-                      {/* Crisp Aligned 5-Stage Status Selector (zero orphan wrapping!) */}
+                      {/* Decoupled Payment Alert if Delivered with Pending Balance */}
+                      {renderedOrder.status === "delivered" && balance > 0 && (
+                        <div className="rounded-2xl bg-amber-50 border border-amber-200/90 px-4 py-3 flex items-center justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-amber-900">
+                              Entregado con saldo pendiente
+                            </p>
+                            <p className="text-xs text-amber-800 mt-0.5 tabular-nums">
+                              Falta cobrar {formatMXN(balance)} de este pedido.
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setModalTabAnimated(true);
+                              setModalTab("payments");
+                              setPayAmount(String(balance));
+                            }}
+                            className="cursor-pointer h-8 px-3.5 rounded-xl bg-amber-600 text-white text-xs font-semibold hover:bg-amber-700 active:scale-95 shrink-0 transition-all"
+                          >
+                            Cobrar
+                          </button>
+                        </div>
+                      )}
+
+                      {/* Crisp Aligned 5-Stage Operational Status Selector */}
                       <div className="space-y-2">
-                        <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                          Estado del pedido
-                        </p>
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                            Estado de entrega
+                          </p>
+                          {renderedOrder.status === "cancelled" ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateOrder(renderedOrder.id, {
+                                  status: "confirmed",
+                                })
+                              }
+                              className="cursor-pointer text-[11px] font-semibold text-indigo-600 hover:text-indigo-700"
+                            >
+                              Reactivar pedido
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const ok = await confirm({
+                                  title: "¿Cancelar este pedido?",
+                                  description:
+                                    paid > 0
+                                      ? `Este pedido tiene ${formatMXN(
+                                          paid
+                                        )} en pagos registrados. Al cancelar dejará de contar en ventas; si devolviste el dinero, borra esos abonos en la pestaña Pagos.`
+                                      : "El pedido dejará de contar en ventas, cocina y lista de compras.",
+                                  confirmLabel: "Cancelar pedido",
+                                  tone: "warning",
+                                });
+                                if (ok) {
+                                  updateOrder(renderedOrder.id, {
+                                    status: "cancelled",
+                                  });
+                                }
+                              }}
+                              className="cursor-pointer text-[11px] font-semibold text-slate-400 hover:text-rose-600 transition-colors"
+                            >
+                              Cancelar pedido
+                            </button>
+                          )}
+                        </div>
                         <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
                           {STATUS_FLOW.map((st) => {
                             const active = renderedOrder.status === st.value;

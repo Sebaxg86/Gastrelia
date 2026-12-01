@@ -52,6 +52,7 @@ import {
   sbUpsertPackage,
   sbUpsertRecipe,
   sbUpsertShoppingItem,
+  sbUpsertTransaction,
   seedRemoteDatabase,
 } from "@/lib/supabase-sync";
 import {
@@ -59,6 +60,7 @@ import {
   calculateSuggestedPrice,
   convertQuantityToBaseUnit,
   getOrderPaidAmount,
+  getOrderPaymentStatus,
   type ChristmasPackage,
   type Client,
   type Ingredient,
@@ -66,6 +68,7 @@ import {
   type NotebookEntry,
   type Order,
   type OrderPayment,
+  type PaymentMethod,
   type PriceEntry,
   type Recipe,
   type Season,
@@ -94,15 +97,33 @@ interface GastreliaState {
 
 export interface SeasonFinancialSummary {
   ordersCount: number;
+  confirmedOrdersCount: number;
+  quotedOrdersCount: number;
+  quotedAmount: number;
   totalSoldOrders: number;
   orderPaymentsIncome: number;
   manualIncome: number;
   totalIncome: number;
   pendingReceivable: number;
+  deliveredUnpaidCount: number;
+  deliveredUnpaidAmount: number;
+  paidUndeliveredCount: number;
+  paidUndeliveredAmount: number;
   totalExpenses: number;
   netProfit: number;
+  projectedIncome: number;
+  projectedProfit: number;
   marginPct: number | null;
   expensesByCategory: { category: TransactionCategory; amount: number }[];
+  incomeByMethod: { method: PaymentMethod; amount: number }[];
+}
+
+export interface CompleteShoppingPurchaseInput {
+  actualQty?: number;
+  paidAmount?: number;
+  paymentMethod?: PaymentMethod;
+  recordExpense?: boolean;
+  recordPrice?: boolean;
 }
 
 export interface KitchenRecipeBatch {
@@ -238,16 +259,22 @@ interface GastreliaContextValue extends GastreliaState {
     includeQuoted?: boolean
   ) => ShoppingListItem[];
 
-  // Persistent Manual Shopping List (syncs with Inventory!)
+  // Persistent Manual Shopping List (syncs with Inventory, Prices & Finanzas!)
   addShoppingItem: (
     data: Omit<ShoppingItem, "id" | "isPurchased" | "createdAt" | "updatedAt">
   ) => ShoppingItem;
   toggleShoppingItemPurchased: (id: string) => void;
+  completeShoppingPurchase: (
+    id: string,
+    opts?: CompleteShoppingPurchaseInput
+  ) => void;
+  unmarkShoppingPurchased: (id: string) => void;
   deleteShoppingItem: (id: string) => void;
   clearPurchasedShoppingItems: (seasonId: string) => void;
 
   // Accounting & Kitchen (Fase 4)
   addTransaction: (data: Omit<Transaction, "id" | "createdAt">) => Transaction;
+  updateTransaction: (id: string, patch: Partial<Transaction>) => void;
   deleteTransaction: (id: string) => void;
   getSeasonFinancialSummary: (seasonId: string) => SeasonFinancialSummary;
   getKitchenProductionForSeason: (
@@ -908,9 +935,18 @@ export function GastreliaProvider({ children }: { children: React.ReactNode }) {
   const addOrder = useCallback(
     (data: Omit<Order, "id" | "createdAt" | "updatedAt">) => {
       const now = new Date().toISOString();
+      const autoStage: KitchenStage | undefined =
+        data.kitchenStage ??
+        (data.status === "preparing"
+          ? "cooking"
+          : data.status === "ready"
+          ? "ready"
+          : undefined);
       const created: Order = {
         ...data,
         id: makeUuid(),
+        kitchenStage: autoStage,
+        kitchenSentAt: autoStage ? data.kitchenSentAt ?? now : undefined,
         createdAt: now,
         updatedAt: now,
       };
@@ -931,13 +967,14 @@ export function GastreliaProvider({ children }: { children: React.ReactNode }) {
         if (o.id !== id) return o;
         const next: Order = { ...o, ...patch, updatedAt: now };
         if (patch.status !== undefined && patch.kitchenStage === undefined) {
-          if (patch.status === "preparing" && !o.kitchenStage) {
+          if (patch.status === "preparing") {
             next.kitchenStage = "cooking";
             next.kitchenSentAt = o.kitchenSentAt ?? now;
           } else if (patch.status === "ready") {
             next.kitchenStage = "ready";
             next.kitchenSentAt = o.kitchenSentAt ?? now;
           } else if (
+            patch.status === "quoted" ||
             patch.status === "delivered" ||
             patch.status === "cancelled"
           ) {
@@ -1386,40 +1423,219 @@ export function GastreliaProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
-  const toggleShoppingItemPurchased = useCallback((id: string) => {
+  const completeShoppingPurchase = useCallback(
+    (id: string, opts: CompleteShoppingPurchaseInput = {}) => {
+      const now = new Date().toISOString();
+      const today = now.slice(0, 10);
+
+      let updatedItem: ShoppingItem | null = null;
+      let stockTargetId: string | null = null;
+      let stockNextVal = 0;
+      let txToUpsert: Transaction | null = null;
+      let txToDeleteId: string | null = null;
+      let priceToInsert: PriceEntry | null = null;
+
+      setState((prev) => {
+        const target = prev.shoppingItems.find((x) => x.id === id);
+        if (!target) return prev;
+
+        const ing = prev.ingredients.find((i) => i.id === target.ingredientId);
+        const actualQty =
+          opts.actualQty !== undefined && opts.actualQty > 0
+            ? Number(opts.actualQty.toFixed(3))
+            : target.quantity;
+        const paidAmount =
+          opts.paidAmount !== undefined && opts.paidAmount > 0
+            ? Number(opts.paidAmount.toFixed(2))
+            : undefined;
+        const paymentMethod: PaymentMethod = opts.paymentMethod ?? "efectivo";
+        const shouldRecordExpense = Boolean(opts.recordExpense && paidAmount);
+        const shouldRecordPrice = Boolean(opts.recordPrice && paidAmount);
+
+        // Compute exact stock delta (no double counting if already purchased!)
+        const prevBaseQty = ing
+          ? convertQuantityToBaseUnit(target.quantity, target.unit, ing.baseUnit)
+          : target.quantity;
+        const nextBaseQty = ing
+          ? convertQuantityToBaseUnit(actualQty, target.unit, ing.baseUnit)
+          : actualQty;
+        const stockDelta = target.isPurchased
+          ? nextBaseQty - prevBaseQty
+          : nextBaseQty;
+
+        let nextTransactions = prev.transactions;
+        let nextTxId: string | undefined = target.transactionId;
+
+        if (shouldRecordExpense && paidAmount) {
+          const txCategory: TransactionCategory =
+            ing?.category === "empaques" ? "empaques" : "insumos";
+          const txDesc = `Compra: ${actualQty} ${target.unit} ${
+            ing?.name ?? "Insumo"
+          }`;
+          const existingTx = target.transactionId
+            ? prev.transactions.find((t) => t.id === target.transactionId)
+            : undefined;
+
+          if (existingTx) {
+            const patchedTx: Transaction = {
+              ...existingTx,
+              amount: paidAmount,
+              paymentMethod,
+              category: txCategory,
+              supplierId: target.supplierId,
+              description: txDesc,
+            };
+            txToUpsert = patchedTx;
+            nextTxId = patchedTx.id;
+            nextTransactions = prev.transactions.map((t) =>
+              t.id === patchedTx.id ? patchedTx : t
+            );
+          } else {
+            const createdTx: Transaction = {
+              id: makeUuid(),
+              seasonId: target.seasonId,
+              type: "expense",
+              category: txCategory,
+              amount: paidAmount,
+              paymentMethod,
+              occurredAt: today,
+              supplierId: target.supplierId,
+              description: txDesc,
+              createdAt: now,
+            };
+            txToUpsert = createdTx;
+            nextTxId = createdTx.id;
+            nextTransactions = [createdTx, ...prev.transactions];
+          }
+        } else if (opts.recordExpense === false && target.transactionId) {
+          txToDeleteId = target.transactionId;
+          nextTxId = undefined;
+          nextTransactions = prev.transactions.filter(
+            (t) => t.id !== target.transactionId
+          );
+        }
+
+        let nextPrices = prev.prices;
+        if (shouldRecordPrice && paidAmount && ing) {
+          const unitPrice = calculateNormalizedUnitPrice(
+            paidAmount,
+            actualQty,
+            target.unit,
+            ing.baseUnit
+          );
+          const createdPrice: PriceEntry = {
+            id: makeUuid(),
+            ingredientId: target.ingredientId,
+            supplierId: target.supplierId,
+            seasonId: target.seasonId,
+            price: paidAmount,
+            packageQuantity: actualQty,
+            packageUnit: target.unit,
+            unitPrice,
+            entryType: "purchase",
+            recordedAt: today,
+            notes: "Comprado desde Lista de Compras",
+            createdAt: now,
+          };
+          priceToInsert = createdPrice;
+          nextPrices = [createdPrice, ...prev.prices];
+        }
+
+        updatedItem = {
+          ...target,
+          quantity: actualQty,
+          isPurchased: true,
+          paidAmount: shouldRecordExpense ? paidAmount : undefined,
+          transactionId: nextTxId,
+          updatedAt: now,
+        };
+
+        const nextIngredients =
+          Math.abs(stockDelta) > 0.0001
+            ? prev.ingredients.map((i) => {
+                if (i.id !== target.ingredientId) return i;
+                stockTargetId = i.id;
+                stockNextVal = Math.max(
+                  0,
+                  Number(((i.stockQuantity ?? 0) + stockDelta).toFixed(3))
+                );
+                return { ...i, stockQuantity: stockNextVal };
+              })
+            : prev.ingredients;
+
+        return {
+          ...prev,
+          ingredients: nextIngredients,
+          prices: nextPrices,
+          transactions: nextTransactions,
+          shoppingItems: prev.shoppingItems.map((x) =>
+            x.id === id ? updatedItem! : x
+          ),
+        };
+      });
+
+      const sb = getSupabaseClient();
+      if (sb) {
+        void (async () => {
+          // Insert/update transaction FIRST so shopping_items.transaction_id FK succeeds
+          if (txToUpsert) await sbUpsertTransaction(sb, txToUpsert);
+          if (updatedItem) await sbUpsertShoppingItem(sb, updatedItem);
+          if (txToDeleteId) await sbDeleteTransaction(sb, txToDeleteId);
+          if (stockTargetId) {
+            await sbUpdateIngredient(sb, stockTargetId, {
+              stockQuantity: stockNextVal,
+            });
+          }
+          if (priceToInsert) await sbInsertPriceEntry(sb, priceToInsert);
+        })();
+      }
+    },
+    []
+  );
+
+  const unmarkShoppingPurchased = useCallback((id: string) => {
+    const now = new Date().toISOString();
     let updatedItem: ShoppingItem | null = null;
     let stockTargetId: string | null = null;
     let stockNextVal = 0;
+    let txToDeleteId: string | null = null;
 
     setState((prev) => {
       const target = prev.shoppingItems.find((x) => x.id === id);
-      if (!target) return prev;
-      const nextPurchased = !target.isPurchased;
-      updatedItem = {
-        ...target,
-        isPurchased: nextPurchased,
-        updatedAt: new Date().toISOString(),
-      };
+      if (!target || !target.isPurchased) return prev;
 
       const ing = prev.ingredients.find((i) => i.id === target.ingredientId);
       const deltaInBase = ing
         ? convertQuantityToBaseUnit(target.quantity, target.unit, ing.baseUnit)
         : target.quantity;
-      const signedDelta = nextPurchased ? deltaInBase : -deltaInBase;
+
+      txToDeleteId = target.transactionId ?? null;
+      updatedItem = {
+        ...target,
+        isPurchased: false,
+        paidAmount: undefined,
+        transactionId: undefined,
+        updatedAt: now,
+      };
 
       const nextIngredients = prev.ingredients.map((i) => {
         if (i.id !== target.ingredientId) return i;
         stockTargetId = i.id;
         stockNextVal = Math.max(
           0,
-          Number(((i.stockQuantity ?? 0) + signedDelta).toFixed(3))
+          Number(((i.stockQuantity ?? 0) - deltaInBase).toFixed(3))
         );
         return { ...i, stockQuantity: stockNextVal };
       });
 
+      const nextTransactions = txToDeleteId
+        ? prev.transactions.filter((t) => t.id !== txToDeleteId)
+        : prev.transactions;
+
       return {
         ...prev,
         ingredients: nextIngredients,
+        transactions: nextTransactions,
         shoppingItems: prev.shoppingItems.map((x) =>
           x.id === id ? updatedItem! : x
         ),
@@ -1428,14 +1644,33 @@ export function GastreliaProvider({ children }: { children: React.ReactNode }) {
 
     const sb = getSupabaseClient();
     if (sb) {
-      if (updatedItem) void sbUpsertShoppingItem(sb, updatedItem);
-      if (stockTargetId) {
-        void sbUpdateIngredient(sb, stockTargetId, {
-          stockQuantity: stockNextVal,
-        });
-      }
+      void (async () => {
+        if (updatedItem) await sbUpsertShoppingItem(sb, updatedItem);
+        if (txToDeleteId) await sbDeleteTransaction(sb, txToDeleteId);
+        if (stockTargetId) {
+          await sbUpdateIngredient(sb, stockTargetId, {
+            stockQuantity: stockNextVal,
+          });
+        }
+      })();
     }
   }, []);
+
+  const toggleShoppingItemPurchased = useCallback(
+    (id: string) => {
+      const existing = state.shoppingItems.find((x) => x.id === id);
+      if (!existing) return;
+      if (existing.isPurchased) {
+        unmarkShoppingPurchased(id);
+      } else {
+        completeShoppingPurchase(id, {
+          recordExpense: false,
+          recordPrice: false,
+        });
+      }
+    },
+    [state.shoppingItems, unmarkShoppingPurchased, completeShoppingPurchase]
+  );
 
   const deleteShoppingItem = useCallback((id: string) => {
     setState((prev) => ({
@@ -1484,10 +1719,32 @@ export function GastreliaProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
+  const updateTransaction = useCallback(
+    (id: string, patch: Partial<Transaction>) => {
+      let updated: Transaction | null = null;
+      setState((prev) => ({
+        ...prev,
+        transactions: prev.transactions.map((t) => {
+          if (t.id !== id) return t;
+          updated = { ...t, ...patch };
+          return updated;
+        }),
+      }));
+      const sb = getSupabaseClient();
+      if (sb && updated) void sbUpsertTransaction(sb, updated);
+    },
+    []
+  );
+
   const deleteTransaction = useCallback((id: string) => {
     setState((prev) => ({
       ...prev,
       transactions: prev.transactions.filter((t) => t.id !== id),
+      shoppingItems: prev.shoppingItems.map((it) =>
+        it.transactionId === id
+          ? { ...it, transactionId: undefined, paidAmount: undefined }
+          : it
+      ),
     }));
     const sb = getSupabaseClient();
     if (sb) void sbDeleteTransaction(sb, id);
@@ -1498,38 +1755,73 @@ export function GastreliaProvider({ children }: { children: React.ReactNode }) {
       const validOrders = state.orders.filter(
         (o) => o.seasonId === seasonId && o.status !== "cancelled"
       );
-      const totalSoldOrders = Number(
-        validOrders.reduce((s, o) => s + o.totalAmount, 0).toFixed(2)
-      );
-      const orderPaymentsIncome = Number(
-        validOrders.reduce((s, o) => s + getOrderPaidAmount(o), 0).toFixed(2)
-      );
-      const pendingReceivable = Math.max(
-        0,
-        Number((totalSoldOrders - orderPaymentsIncome).toFixed(2))
-      );
+
+      let confirmedOrdersCount = 0;
+      let quotedOrdersCount = 0;
+      let quotedAmount = 0;
+      let totalSoldOrders = 0;
+      let orderPaymentsIncome = 0;
+      let pendingReceivable = 0;
+      let deliveredUnpaidCount = 0;
+      let deliveredUnpaidAmount = 0;
+      let paidUndeliveredCount = 0;
+      let paidUndeliveredAmount = 0;
+
+      const methodMap = new Map<PaymentMethod, number>();
+
+      for (const o of validOrders) {
+        const pay = getOrderPaymentStatus(o);
+        orderPaymentsIncome += pay.paid;
+
+        for (const p of o.payments) {
+          methodMap.set(
+            p.method,
+            (methodMap.get(p.method) ?? 0) + Number(p.amount || 0)
+          );
+        }
+
+        // Unconfirmed pure quotes ($0 paid) don't inflate committed sales or receivables!
+        const isUnconfirmedQuote = o.status === "quoted" && pay.paid === 0;
+        if (isUnconfirmedQuote) {
+          quotedOrdersCount++;
+          quotedAmount += o.totalAmount;
+        } else {
+          confirmedOrdersCount++;
+          totalSoldOrders += o.totalAmount;
+          // Sum per-order remaining balance so an overpayment on one order never hides debt on another
+          pendingReceivable += pay.balance;
+
+          if (o.status === "delivered" && pay.balance > 0) {
+            deliveredUnpaidCount++;
+            deliveredUnpaidAmount += pay.balance;
+          }
+          if (o.status !== "delivered" && pay.state === "paid") {
+            paidUndeliveredCount++;
+            paidUndeliveredAmount += o.totalAmount;
+          }
+        }
+      }
 
       const seasonTxs = state.transactions.filter(
         (t) => t.seasonId === seasonId
       );
-      const manualIncome = Number(
-        seasonTxs
-          .filter((t) => t.type === "income")
-          .reduce((s, t) => s + t.amount, 0)
-          .toFixed(2)
-      );
-      const totalExpenses = Number(
-        seasonTxs
-          .filter((t) => t.type === "expense")
-          .reduce((s, t) => s + t.amount, 0)
-          .toFixed(2)
-      );
-
+      let manualIncome = 0;
+      let totalExpenses = 0;
       const catMap = new Map<TransactionCategory, number>();
+
       for (const tx of seasonTxs) {
-        if (tx.type !== "expense") continue;
-        catMap.set(tx.category, (catMap.get(tx.category) ?? 0) + tx.amount);
+        if (tx.type === "income") {
+          manualIncome += tx.amount;
+          methodMap.set(
+            tx.paymentMethod,
+            (methodMap.get(tx.paymentMethod) ?? 0) + tx.amount
+          );
+        } else {
+          totalExpenses += tx.amount;
+          catMap.set(tx.category, (catMap.get(tx.category) ?? 0) + tx.amount);
+        }
       }
+
       const expensesByCategory = Array.from(catMap.entries())
         .map(([category, amount]) => ({
           category,
@@ -1537,8 +1829,32 @@ export function GastreliaProvider({ children }: { children: React.ReactNode }) {
         }))
         .sort((a, b) => b.amount - a.amount);
 
-      const totalIncome = Number((orderPaymentsIncome + manualIncome).toFixed(2));
+      const incomeByMethod = Array.from(methodMap.entries())
+        .map(([method, amount]) => ({
+          method,
+          amount: Number(amount.toFixed(2)),
+        }))
+        .sort((a, b) => b.amount - a.amount);
+
+      totalSoldOrders = Number(totalSoldOrders.toFixed(2));
+      quotedAmount = Number(quotedAmount.toFixed(2));
+      orderPaymentsIncome = Number(orderPaymentsIncome.toFixed(2));
+      pendingReceivable = Number(pendingReceivable.toFixed(2));
+      deliveredUnpaidAmount = Number(deliveredUnpaidAmount.toFixed(2));
+      paidUndeliveredAmount = Number(paidUndeliveredAmount.toFixed(2));
+      manualIncome = Number(manualIncome.toFixed(2));
+      totalExpenses = Number(totalExpenses.toFixed(2));
+
+      const totalIncome = Number(
+        (orderPaymentsIncome + manualIncome).toFixed(2)
+      );
       const netProfit = Number((totalIncome - totalExpenses).toFixed(2));
+      const projectedIncome = Number(
+        (totalIncome + pendingReceivable).toFixed(2)
+      );
+      const projectedProfit = Number(
+        (projectedIncome - totalExpenses).toFixed(2)
+      );
       const marginPct =
         totalIncome > 0
           ? Number(((netProfit / totalIncome) * 100).toFixed(1))
@@ -1546,15 +1862,25 @@ export function GastreliaProvider({ children }: { children: React.ReactNode }) {
 
       return {
         ordersCount: validOrders.length,
+        confirmedOrdersCount,
+        quotedOrdersCount,
+        quotedAmount,
         totalSoldOrders,
         orderPaymentsIncome,
         manualIncome,
         totalIncome,
         pendingReceivable,
+        deliveredUnpaidCount,
+        deliveredUnpaidAmount,
+        paidUndeliveredCount,
+        paidUndeliveredAmount,
         totalExpenses,
         netProfit,
+        projectedIncome,
+        projectedProfit,
         marginPct,
         expensesByCategory,
+        incomeByMethod,
       };
     },
     [state.orders, state.transactions]
@@ -1778,9 +2104,12 @@ export function GastreliaProvider({ children }: { children: React.ReactNode }) {
       getShoppingListForSeason,
       addShoppingItem,
       toggleShoppingItemPurchased,
+      completeShoppingPurchase,
+      unmarkShoppingPurchased,
       deleteShoppingItem,
       clearPurchasedShoppingItems,
       addTransaction,
+      updateTransaction,
       deleteTransaction,
       getSeasonFinancialSummary,
       getKitchenProductionForSeason,
@@ -1832,9 +2161,12 @@ export function GastreliaProvider({ children }: { children: React.ReactNode }) {
       getShoppingListForSeason,
       addShoppingItem,
       toggleShoppingItemPurchased,
+      completeShoppingPurchase,
+      unmarkShoppingPurchased,
       deleteShoppingItem,
       clearPurchasedShoppingItems,
       addTransaction,
+      updateTransaction,
       deleteTransaction,
       getSeasonFinancialSummary,
       getKitchenProductionForSeason,

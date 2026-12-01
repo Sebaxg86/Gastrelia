@@ -292,6 +292,11 @@ export async function fetchAllFromSupabase(
       quantity: Number(r.quantity),
       unit: r.unit as BaseUnit,
       isPurchased: Boolean(r.is_purchased),
+      paidAmount:
+        r.paid_amount !== null && r.paid_amount !== undefined
+          ? Number(r.paid_amount)
+          : undefined,
+      transactionId: r.transaction_id ?? undefined,
       notes: r.notes ?? "",
       createdAt: r.created_at,
       updatedAt: r.updated_at,
@@ -639,11 +644,11 @@ export async function sbDeleteOrderPayment(sb: SupabaseClient, id: string) {
 }
 
 // Fase 4: Transactions
-export async function sbInsertTransaction(
+export async function sbUpsertTransaction(
   sb: SupabaseClient,
   t: Transaction
 ) {
-  await sb.from("transactions").insert({
+  await sb.from("transactions").upsert({
     id: t.id,
     season_id: t.seasonId,
     type: t.type,
@@ -655,6 +660,13 @@ export async function sbInsertTransaction(
     description: t.description,
     receipt_url: t.receiptDataUrl ?? null,
   });
+}
+
+export async function sbInsertTransaction(
+  sb: SupabaseClient,
+  t: Transaction
+) {
+  await sbUpsertTransaction(sb, t);
 }
 
 export async function sbDeleteTransaction(sb: SupabaseClient, id: string) {
@@ -674,6 +686,8 @@ export async function sbUpsertShoppingItem(
     quantity: item.quantity,
     unit: item.unit,
     is_purchased: item.isPurchased,
+    paid_amount: item.paidAmount ?? null,
+    transaction_id: item.transactionId ?? null,
     notes: item.notes,
     updated_at: new Date().toISOString(),
   });

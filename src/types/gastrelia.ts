@@ -269,6 +269,34 @@ export function getOrderPaidAmount(order: Order): number {
   );
 }
 
+export type OrderPaymentState = "paid" | "partial" | "unpaid";
+
+/**
+ * Computes an order's payment status completely independently from its delivery status
+ * (a delivered order can still be unpaid, and a paid order may not yet be delivered).
+ */
+export function getOrderPaymentStatus(order: Order): {
+  paid: number;
+  balance: number;
+  overpaid: number;
+  pct: number;
+  state: OrderPaymentState;
+} {
+  const paid = getOrderPaidAmount(order);
+  const total = Number(order.totalAmount || 0);
+  const balance = Math.max(0, Number((total - paid).toFixed(2)));
+  const overpaid = Math.max(0, Number((paid - total).toFixed(2)));
+  const pct =
+    total > 0 ? Math.min(100, Math.round((paid / total) * 100)) : paid > 0 ? 100 : 0;
+  const state: OrderPaymentState =
+    total > 0 && balance === 0
+      ? "paid"
+      : paid > 0
+      ? "partial"
+      : "unpaid";
+  return { paid, balance, overpaid, pct, state };
+}
+
 export function buildOrderWhatsAppSummary(params: {
   clientName: string;
   seasonName: string;
@@ -368,6 +396,8 @@ export interface ShoppingItem {
   quantity: number;
   unit: BaseUnit;
   isPurchased: boolean;
+  paidAmount?: number;
+  transactionId?: string;
   notes: string;
   createdAt: string;
   updatedAt: string;

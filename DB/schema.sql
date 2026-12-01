@@ -271,9 +271,12 @@ create table if not exists public.shopping_items (
   quantity numeric(12, 3) not null default 1,
   unit text not null default 'kg',
   is_purchased boolean not null default false,
+  paid_amount numeric(12, 2) default null,
+  transaction_id uuid references public.transactions(id) on delete set null,
   notes text default '',
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
 
 create index if not exists idx_shopping_items_season on public.shopping_items(season_id, is_purchased);
+create index if not exists idx_shopping_items_transaction on public.shopping_items(transaction_id);

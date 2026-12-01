@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   CheckCircle2,
   Circle,
@@ -10,6 +11,10 @@ import {
   Plus,
   ShoppingCart,
   ChevronRight,
+  Banknote,
+  ArrowLeftRight,
+  CreditCard,
+  Wallet,
 } from "lucide-react";
 import { useGastrelia } from "@/lib/store";
 import { useFloatingFilter } from "@/lib/floating-filter";
@@ -18,6 +23,7 @@ import { StickyPageHeader } from "@/components/StickyPageHeader";
 import {
   convertQuantityToBaseUnit,
   formatMXN,
+  type PaymentMethod,
   type ShoppingItem,
 } from "@/types/gastrelia";
 
@@ -27,19 +33,30 @@ const SHOPPING_FILTER_OPTIONS = [
   { value: "purchased", label: "Comprados", dotClass: "bg-emerald-500" },
 ];
 
+const PAYMENT_METHODS: {
+  value: PaymentMethod;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}[] = [
+  { value: "efectivo", label: "Efectivo", icon: Banknote },
+  { value: "transferencia", label: "Transf.", icon: ArrowLeftRight },
+  { value: "tarjeta", label: "Tarjeta", icon: CreditCard },
+];
+
 export default function ComprasPage() {
   const {
     activeSeason,
     ingredients,
     suppliers,
     shoppingItems,
+    transactions,
     addShoppingItem,
-    toggleShoppingItemPurchased,
+    completeShoppingPurchase,
+    unmarkShoppingPurchased,
     deleteShoppingItem,
     clearPurchasedShoppingItems,
     getShoppingListForSeason,
     getIngredientPriceSummary,
-    addPriceEntry,
   } = useGastrelia();
 
   const { setFilterConfig, setHideDock } = useFloatingFilter();
@@ -49,11 +66,12 @@ export default function ComprasPage() {
   const [tabAnimated, setTabAnimated] = useState(false);
   const [statusFilter, setStatusFilter] = useState<string>("all");
 
-  // Detail & price modal for a shopping list row
+  // Confirm purchase & expense modal for a shopping list row
   const [activeRow, setActiveRow] = useState<ShoppingItem | null>(null);
   const [modalClosing, setModalClosing] = useState(false);
   const [paidTotal, setPaidTotal] = useState("");
   const [paidQty, setPaidQty] = useState("");
+  const [payMethod, setPayMethod] = useState<PaymentMethod>("efectivo");
 
   const closeRowModal = () => {
     if (!activeRow || modalClosing) return;
@@ -128,7 +146,11 @@ export default function ComprasPage() {
     if (!ing) return 0;
     const sum = getIngredientPriceSummary(ing.id);
     const unitPrice = sum.latest?.unitPrice ?? 0;
-    const baseQty = convertQuantityToBaseUnit(it.quantity, it.unit, ing.baseUnit);
+    const baseQty = convertQuantityToBaseUnit(
+      it.quantity,
+      it.unit,
+      ing.baseUnit
+    );
     return Number((baseQty * unitPrice).toFixed(2));
   };
 
@@ -188,31 +210,71 @@ export default function ComprasPage() {
     setModalClosing(false);
     setActiveRow(row);
     setPaidQty(String(row.quantity));
-    const est = getItemEstimate(row);
-    setPaidTotal(est > 0 ? String(Math.round(est)) : "");
+    const linkedTx = row.transactionId
+      ? transactions.find((t) => t.id === row.transactionId)
+      : undefined;
+    setPayMethod(linkedTx?.paymentMethod ?? "efectivo");
+    if (row.paidAmount && row.paidAmount > 0) {
+      setPaidTotal(String(row.paidAmount));
+    } else {
+      const est = getItemEstimate(row);
+      setPaidTotal(est > 0 ? String(Math.round(est)) : "");
+    }
   };
 
-  const handleSavePriceAndBuy = (e: React.FormEvent) => {
+  const handleRowCheckClick = async (row: ShoppingItem) => {
+    if (!row.isPurchased) {
+      // Open purchase confirmation modal so expense & price sync automatically!
+      openRowModal(row);
+      return;
+    }
+
+    const ing = ingredients.find((i) => i.id === row.ingredientId);
+    const hasLinkedExpense = Boolean(
+      row.transactionId &&
+        transactions.some((t) => t.id === row.transactionId)
+    );
+
+    if (hasLinkedExpense && row.paidAmount) {
+      const ok = await confirm({
+        title: `¿Desmarcar "${ing?.name ?? "compra"}"?`,
+        description: `Se restarán ${row.quantity} ${row.unit} de tu inventario y se quitará el egreso de ${formatMXN(
+          row.paidAmount
+        )} en Finanzas.`,
+        confirmLabel: "Desmarcar",
+        tone: "warning",
+      });
+      if (!ok) return;
+    }
+
+    unmarkShoppingPurchased(row.id);
+  };
+
+  const handleSavePurchaseAndExpense = (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeRow || !activeSeason) return;
     const price = parseFloat(paidTotal);
     const qty = parseFloat(paidQty) || activeRow.quantity;
     if (isNaN(price) || price <= 0) return;
 
-    addPriceEntry({
-      ingredientId: activeRow.ingredientId,
-      supplierId: activeRow.supplierId,
-      seasonId: activeSeason.id,
-      price,
-      packageQuantity: qty,
-      packageUnit: activeRow.unit,
-      entryType: "purchase",
-      recordedAt: new Date().toISOString().slice(0, 10),
-      notes: "Comprado desde Lista de Compras",
+    completeShoppingPurchase(activeRow.id, {
+      actualQty: qty,
+      paidAmount: price,
+      paymentMethod: payMethod,
+      recordExpense: true,
+      recordPrice: true,
     });
-    if (!activeRow.isPurchased) {
-      toggleShoppingItemPurchased(activeRow.id);
-    }
+    closeRowModal();
+  };
+
+  const handleMarkWithoutExpense = () => {
+    if (!activeRow) return;
+    const qty = parseFloat(paidQty) || activeRow.quantity;
+    completeShoppingPurchase(activeRow.id, {
+      actualQty: qty,
+      recordExpense: false,
+      recordPrice: false,
+    });
     closeRowModal();
   };
 
@@ -222,6 +284,179 @@ export default function ComprasPage() {
   const activeSupplier = activeRow
     ? suppliers.find((s) => s.id === activeRow.supplierId)
     : null;
+  const parsedPaidTotal = parseFloat(paidTotal);
+
+  const rowModalPortal =
+    activeRow && typeof document !== "undefined"
+      ? createPortal(
+          <div
+            onClick={closeRowModal}
+            className={`fixed inset-0 lg:pl-64 z-50 flex items-end sm:items-center justify-center bg-slate-950/40 backdrop-blur-md p-0 sm:p-4 ${
+              modalClosing
+                ? "modal-backdrop-out pointer-events-none"
+                : "modal-backdrop-in pointer-events-auto"
+            }`}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className={`w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-white border border-slate-200/90 shadow-2xl overflow-hidden ${
+                modalClosing ? "modal-card-out" : "modal-card-in"
+              }`}
+            >
+              <div className="h-1.5 w-full bg-indigo-600" />
+
+              <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="h-10 w-10 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-100 flex items-center justify-center shrink-0">
+                    <TrendingUp className="h-5 w-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <h2 className="text-base font-bold text-slate-900 truncate">
+                      {activeIngredient?.name ?? "Insumo"}
+                    </h2>
+                    <p className="text-xs text-slate-500 truncate">
+                      {activeSupplier?.name ?? "Sin proveedor"} · Stock:{" "}
+                      {activeIngredient?.stockQuantity ?? 0}{" "}
+                      {activeIngredient?.baseUnit}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={closeRowModal}
+                  aria-label="Cerrar"
+                  className="cursor-pointer h-9 w-9 rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-900 active:scale-90 flex items-center justify-center shrink-0 transition-all"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <form onSubmit={handleSavePurchaseAndExpense}>
+                <div className="p-5 space-y-4">
+                  {/* Clear Sync Banner */}
+                  <div className="rounded-xl bg-indigo-50/70 border border-indigo-200/70 px-3.5 py-2.5 flex items-center gap-2.5 text-xs text-indigo-900">
+                    <Wallet className="h-4 w-4 text-indigo-600 shrink-0" />
+                    <span>
+                      Al confirmar se <strong>suma al inventario</strong>, se
+                      actualiza el precio y se registra el{" "}
+                      <strong>egreso en Finanzas</strong>.
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                        Total pagado (MXN)
+                      </label>
+                      <div className="relative">
+                        <span className="text-sm font-semibold text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2">
+                          $
+                        </span>
+                        <input
+                          type="number"
+                          step="0.01"
+                          min="0.01"
+                          required
+                          autoFocus
+                          placeholder="0.00"
+                          value={paidTotal}
+                          onChange={(e) => setPaidTotal(e.target.value)}
+                          className="w-full h-11 rounded-xl border border-slate-200 bg-slate-50/80 pl-8 pr-3 text-sm font-bold text-slate-900 tabular-nums hover:border-slate-300 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 transition-all"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                        Cantidad ({activeRow.unit})
+                      </label>
+                      <input
+                        type="number"
+                        step="any"
+                        min="0.01"
+                        required
+                        value={paidQty}
+                        onChange={(e) => setPaidQty(e.target.value)}
+                        className="w-full h-11 rounded-xl border border-slate-200 bg-slate-50/80 px-3.5 text-sm font-bold text-slate-900 tabular-nums hover:border-slate-300 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 transition-all"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Payment Method Pills */}
+                  <div>
+                    <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                      Método de pago
+                    </label>
+                    <div className="grid grid-cols-3 gap-2">
+                      {PAYMENT_METHODS.map((m) => {
+                        const Icon = m.icon;
+                        const active = payMethod === m.value;
+                        return (
+                          <button
+                            key={m.value}
+                            type="button"
+                            onClick={() => setPayMethod(m.value)}
+                            className={`cursor-pointer h-9 rounded-xl border text-xs font-semibold inline-flex items-center justify-center gap-1.5 active:scale-95 transition-all ${
+                              active
+                                ? "bg-slate-900 text-white border-slate-900 shadow-2xs"
+                                : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100"
+                            }`}
+                          >
+                            <Icon className="h-3.5 w-3.5" />
+                            {m.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {!activeRow.isPurchased && (
+                    <button
+                      type="button"
+                      onClick={handleMarkWithoutExpense}
+                      className="cursor-pointer w-full py-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900 transition-colors"
+                    >
+                      Solo marcar como comprado (sin registrar egreso)
+                    </button>
+                  )}
+                </div>
+
+                <div className="px-5 py-4 border-t border-slate-100 bg-slate-50/80 flex items-center justify-between gap-3 pb-safe">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const ok = await confirm({
+                        title: `¿Quitar "${activeIngredient?.name ?? "insumo"}"?`,
+                        description:
+                          "Se quitará este insumo de tu lista de compras (tus egresos e inventario actuales se conservan).",
+                        confirmLabel: "Quitar",
+                      });
+                      if (ok) {
+                        deleteShoppingItem(activeRow.id);
+                        closeRowModal();
+                      }
+                    }}
+                    className="cursor-pointer h-11 px-3.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-rose-600 hover:bg-rose-50 hover:border-rose-200 active:scale-95 inline-flex items-center gap-1.5 shrink-0 transition-all"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                    Quitar
+                  </button>
+                  <button
+                    type="submit"
+                    className="cursor-pointer flex-1 h-11 px-5 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-indigo-600 hover:shadow-md active:scale-[0.97] transition-all shadow-sm"
+                  >
+                    {activeRow.isPurchased
+                      ? "Actualizar compra"
+                      : parsedPaidTotal > 0
+                      ? `Comprar · ${formatMXN(parsedPaidTotal)}`
+                      : "Comprar y registrar egreso"}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>,
+          document.body
+        )
+      : null;
 
   return (
     <div className="space-y-4 min-w-0">
@@ -246,7 +481,7 @@ export default function ComprasPage() {
                 const ok = await confirm({
                   title: `¿Limpiar ${purchasedCount} comprados?`,
                   description:
-                    "Se quitarán de tu lista de compras los insumos ya marcados (tu inventario se conserva).",
+                    "Se quitarán de tu lista los insumos ya tachados. Tu inventario y los egresos registrados en Finanzas se conservan.",
                   confirmLabel: "Limpiar",
                   tone: "warning",
                 });
@@ -399,7 +634,7 @@ export default function ComprasPage() {
                     </h2>
                     {groupEst > 0 && (
                       <span className="text-xs sm:text-sm font-semibold text-slate-500 tabular-nums shrink-0">
-                        {formatMXN(groupEst)}
+                        Est. {formatMXN(groupEst)}
                       </span>
                     )}
                   </div>
@@ -408,6 +643,11 @@ export default function ComprasPage() {
                     {group.rows.map((row) => {
                       const ing = ingredients.find(
                         (i) => i.id === row.ingredientId
+                      );
+                      const hasLinkedExpense = Boolean(
+                        row.paidAmount &&
+                          row.transactionId &&
+                          transactions.some((t) => t.id === row.transactionId)
                       );
 
                       return (
@@ -419,10 +659,10 @@ export default function ComprasPage() {
                               : "hover:bg-slate-50/70"
                           }`}
                         >
-                          {/* Tap Check to mark bought & update inventory */}
+                          {/* Tap Check to confirm purchase (+ expense) or safely unmark */}
                           <button
                             type="button"
-                            onClick={() => toggleShoppingItemPurchased(row.id)}
+                            onClick={() => handleRowCheckClick(row)}
                             className="cursor-pointer flex items-center gap-3.5 min-w-0 flex-1 text-left group"
                           >
                             {row.isPurchased ? (
@@ -440,15 +680,20 @@ export default function ComprasPage() {
                               >
                                 {ing?.name ?? "Insumo"}
                               </p>
-                              {row.notes && (
+                              {hasLinkedExpense && row.paidAmount ? (
+                                <p className="text-[11px] font-semibold text-emerald-700 mt-0.5 tabular-nums inline-flex items-center gap-1">
+                                  <Wallet className="h-3 w-3" />
+                                  Egreso {formatMXN(row.paidAmount)} en Finanzas
+                                </p>
+                              ) : row.notes ? (
                                 <p className="text-xs text-slate-400 truncate mt-0.5">
                                   {row.notes}
                                 </p>
-                              )}
+                              ) : null}
                             </div>
                           </button>
 
-                          {/* Quantity + Tap to open Price / Detail Modal */}
+                          {/* Quantity + Tap to open Price / Expense Modal */}
                           <button
                             type="button"
                             onClick={() => openRowModal(row)}
@@ -476,125 +721,7 @@ export default function ComprasPage() {
         )}
       </div>
 
-      {/* ================= ITEM DETAIL & PRICE MODAL ================= */}
-      {activeRow && (
-        <div
-          onClick={closeRowModal}
-          className={`fixed inset-0 lg:pl-64 z-50 flex items-end sm:items-center justify-center bg-slate-950/40 backdrop-blur-md p-0 sm:p-4 ${
-            modalClosing
-              ? "modal-backdrop-out pointer-events-none"
-              : "modal-backdrop-in pointer-events-auto"
-          }`}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className={`w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-white border border-slate-200/90 shadow-2xl overflow-hidden ${
-              modalClosing ? "modal-card-out" : "modal-card-in"
-            }`}
-          >
-            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
-                <div className="h-10 w-10 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-100 flex items-center justify-center shrink-0">
-                  <TrendingUp className="h-5 w-5" />
-                </div>
-                <div className="min-w-0">
-                  <h2 className="text-base font-bold text-slate-900 truncate">
-                    {activeIngredient?.name ?? "Insumo"}
-                  </h2>
-                  <p className="text-xs text-slate-500 truncate">
-                    {activeSupplier?.name ?? "Sin proveedor"} · Stock:{" "}
-                    {activeIngredient?.stockQuantity ?? 0}{" "}
-                    {activeIngredient?.baseUnit}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={closeRowModal}
-                className="cursor-pointer h-9 w-9 rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-900 active:scale-90 flex items-center justify-center shrink-0 transition-all"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSavePriceAndBuy}>
-              <div className="p-5 space-y-4">
-                <p className="text-xs font-medium text-slate-500">
-                  Registra cuánto pagaste para actualizar tu historial de
-                  precios y sumar la compra al inventario.
-                </p>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1.5">
-                      Total pagado (MXN)
-                    </label>
-                    <div className="relative">
-                      <span className="text-sm font-semibold text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2">
-                        $
-                      </span>
-                      <input
-                        type="number"
-                        step="0.01"
-                        min="0.01"
-                        required
-                        autoFocus
-                        placeholder="0.00"
-                        value={paidTotal}
-                        onChange={(e) => setPaidTotal(e.target.value)}
-                        className="w-full h-11 rounded-xl border border-slate-200 bg-slate-50/80 pl-8 pr-3 text-sm font-semibold text-slate-900 tabular-nums hover:border-slate-300 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 transition-all"
-                      />
-                    </div>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1.5">
-                      Cantidad ({activeRow.unit})
-                    </label>
-                    <input
-                      type="number"
-                      step="any"
-                      min="0.01"
-                      required
-                      value={paidQty}
-                      onChange={(e) => setPaidQty(e.target.value)}
-                      className="w-full h-11 rounded-xl border border-slate-200 bg-slate-50/80 px-3.5 text-sm font-semibold text-slate-900 tabular-nums hover:border-slate-300 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 transition-all"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div className="px-5 py-4 border-t border-slate-100 bg-slate-50/80 flex items-center justify-between gap-3 pb-safe">
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const ok = await confirm({
-                      title: `¿Quitar "${activeIngredient?.name ?? "insumo"}"?`,
-                      description: "Se quitará este insumo de tu lista de compras.",
-                      confirmLabel: "Quitar",
-                    });
-                    if (ok) {
-                      deleteShoppingItem(activeRow.id);
-                      closeRowModal();
-                    }
-                  }}
-                  className="cursor-pointer h-11 px-3.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-rose-600 hover:bg-rose-50 hover:border-rose-200 active:scale-95 inline-flex items-center gap-1.5 shrink-0 transition-all"
-                >
-                  <Trash2 className="h-4 w-4" />
-                  Quitar
-                </button>
-                <button
-                  type="submit"
-                  className="cursor-pointer flex-1 h-11 px-5 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 hover:shadow-md active:scale-[0.97] transition-all shadow-sm"
-                >
-                  {activeRow.isPurchased
-                    ? "Guardar precio"
-                    : "Guardar y sumar stock"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      {rowModalPortal}
     </div>
   );
 }

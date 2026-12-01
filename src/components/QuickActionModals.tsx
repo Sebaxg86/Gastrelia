@@ -243,11 +243,20 @@ export function QuickActionModals({
   const [noteTags, setNoteTags] = useState("");
 
   const pendingOrders = useMemo(() => {
-    return orders.filter((o) => {
-      if (o.status === "cancelled") return false;
-      return o.totalAmount - getOrderPaidAmount(o) > 0;
-    });
-  }, [orders]);
+    return orders
+      .filter((o) => {
+        if (activeSeason && o.seasonId !== activeSeason.id) return false;
+        if (o.status === "cancelled") return false;
+        return o.totalAmount - getOrderPaidAmount(o) > 0;
+      })
+      .sort((a, b) => {
+        // Prioritize delivered unpaid orders at the top!
+        const aDel = a.status === "delivered" ? 0 : 1;
+        const bDel = b.status === "delivered" ? 0 : 1;
+        if (aDel !== bDel) return aDel - bDel;
+        return (a.deliveryDate ?? "9999").localeCompare(b.deliveryDate ?? "9999");
+      });
+  }, [orders, activeSeason]);
 
   // Initialize ONLY when activeModal changes from closed/other -> new modal
   useEffect(() => {
@@ -1760,6 +1769,7 @@ export function QuickActionModals({
                         );
                         return (
                           <option key={o.id} value={o.id}>
+                            {o.status === "delivered" ? "[Entregado] " : ""}
                             {cli?.name ?? "Cliente"} — Resta {formatMXN(rem)}
                           </option>
                         );

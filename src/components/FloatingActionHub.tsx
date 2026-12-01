@@ -29,6 +29,7 @@ import { PackageFormModal } from "@/components/PackageFormModal";
 import { SupplierFormModal } from "@/components/SupplierFormModal";
 import { NoteFormModal } from "@/components/NoteFormModal";
 import { SeasonFormModal } from "@/components/SeasonFormModal";
+import { TransactionFormModal } from "@/components/TransactionFormModal";
 import {
   QuickActionModals,
   type QuickModalKind,
@@ -185,6 +186,12 @@ function getPrioritiesForPath(
   if (fabContext === "cocina:pedidos") {
     return ["order", "shopping", "stock"];
   }
+  if (fabContext === "finanzas:receivables") {
+    return ["payment", "expense", "order"];
+  }
+  if (fabContext === "finanzas:ledger") {
+    return ["expense", "payment"];
+  }
   if (pathname.startsWith("/pedidos")) return ["order", "payment", "client"];
   if (pathname.startsWith("/compras")) return ["shopping", "stock", "price"];
   if (pathname.startsWith("/precios")) return ["ingredient", "stock", "price"];
@@ -266,7 +273,8 @@ export function FloatingActionHub() {
     activeModal !== "package" &&
     activeModal !== "supplier" &&
     activeModal !== "note" &&
-    activeModal !== "season"
+    activeModal !== "season" &&
+    activeModal !== "expense"
       ? activeModal
       : null;
 
@@ -583,6 +591,10 @@ export function FloatingActionHub() {
       />
       <SeasonFormModal
         isOpen={activeModal === "season"}
+        onClose={() => setActiveModal(null)}
+      />
+      <TransactionFormModal
+        isOpen={activeModal === "expense"}
         onClose={() => setActiveModal(null)}
       />
       <QuickActionModals

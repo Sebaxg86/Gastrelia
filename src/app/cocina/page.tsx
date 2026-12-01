@@ -29,6 +29,8 @@ import {
   KITCHEN_STAGES,
   KITCHEN_STAGE_META,
   ORDER_STATUS_META,
+  formatMXN,
+  getOrderPaymentStatus,
   type KitchenStage,
   type Order,
 } from "@/types/gastrelia";
@@ -276,6 +278,7 @@ export default function CocinaPage() {
   const handleDeliverOrder = (ord: Order) => {
     const cliName =
       clients.find((c) => c.id === ord.clientId)?.name ?? "Cliente";
+    const pay = getOrderPaymentStatus(ord);
     setExitingIds((prev) => new Set(prev).add(ord.id));
     setTimeout(() => {
       deliverKitchenOrder(ord.id);
@@ -284,7 +287,13 @@ export default function CocinaPage() {
         next.delete(ord.id);
         return next;
       });
-      showToast(`${cliName} entregado`);
+      if (pay.balance > 0) {
+        showToast(
+          `${cliName} entregado · Pendiente cobrar ${formatMXN(pay.balance)}`
+        );
+      } else {
+        showToast(`${cliName} entregado · Liquidado`);
+      }
     }, 220);
   };
 
