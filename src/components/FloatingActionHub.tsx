@@ -13,6 +13,8 @@ import {
   Store,
   ChefHat,
   PackageCheck,
+  Package,
+  Scale,
   BookOpen,
   X,
   SlidersHorizontal,
@@ -66,6 +68,18 @@ const ALL_ACTIONS: Record<FabActionId, FabActionDef> = {
     icon: TrendingUp,
     area: "catalogo",
   },
+  ingredient: {
+    id: "ingredient",
+    label: "Agregar insumo",
+    icon: Package,
+    area: "catalogo",
+  },
+  comparison: {
+    id: "comparison",
+    label: "Agregar comparativa",
+    icon: Scale,
+    area: "catalogo",
+  },
   stock: {
     id: "stock",
     label: "Actualizar inventario",
@@ -111,7 +125,7 @@ const AREA_SECTIONS: {
   {
     id: "catalogo",
     title: "Catálogo e Inventario",
-    items: ["price", "stock", "recipe", "supplier"],
+    items: ["ingredient", "comparison", "price", "stock", "recipe", "supplier"],
   },
   {
     id: "gestion",
@@ -120,12 +134,30 @@ const AREA_SECTIONS: {
   },
 ];
 
-function getPrioritiesForPath(pathname: string): FabActionId[] {
+function getPrioritiesForPath(
+  pathname: string,
+  fabContext: string | null
+): FabActionId[] {
+  if (fabContext === "precios:insumos") {
+    return ["ingredient", "stock", "price"];
+  }
+  if (fabContext === "precios:comparativa") {
+    return ["comparison", "supplier", "price"];
+  }
+  if (fabContext === "pedidos:clients") {
+    return ["client", "order", "payment"];
+  }
+  if (fabContext === "pedidos:orders") {
+    return ["order", "payment", "client"];
+  }
+  if (fabContext === "cocina:pedidos") {
+    return ["order", "shopping", "stock"];
+  }
   if (pathname.startsWith("/pedidos")) return ["order", "payment", "client"];
   if (pathname.startsWith("/compras")) return ["shopping", "stock", "price"];
-  if (pathname.startsWith("/precios")) return ["price", "stock", "shopping"];
+  if (pathname.startsWith("/precios")) return ["ingredient", "stock", "price"];
   if (pathname.startsWith("/recetario")) return ["recipe", "price", "shopping"];
-  if (pathname.startsWith("/proveedores")) return ["supplier", "price"];
+  if (pathname.startsWith("/proveedores")) return ["supplier", "comparison", "price"];
   if (pathname.startsWith("/finanzas")) return ["expense", "payment"];
   if (pathname.startsWith("/cuaderno")) return ["note", "shopping"];
   if (pathname.startsWith("/cocina")) return ["shopping", "stock", "order"];
@@ -134,7 +166,7 @@ function getPrioritiesForPath(pathname: string): FabActionId[] {
 
 export function FloatingActionHub() {
   const pathname = usePathname();
-  const { filterConfig, hideDock } = useFloatingFilter();
+  const { filterConfig, hideDock, fabContext } = useFloatingFilter();
 
   const [openMenu, setOpenMenu] = useState<"none" | "add" | "filter">("none");
   const menuOpen = openMenu === "add";
@@ -160,7 +192,7 @@ export function FloatingActionHub() {
   }, [pathname]);
 
   const { contextualActions, generalSections } = useMemo(() => {
-    const priorities = getPrioritiesForPath(pathname);
+    const priorities = getPrioritiesForPath(pathname, fabContext);
     const pSet = new Set<FabActionId>(priorities);
 
     // Closest to the (+) button: primary contextual actions stacked vertically
@@ -175,7 +207,7 @@ export function FloatingActionHub() {
     })).filter((sec) => sec.actions.length > 0);
 
     return { contextualActions: contextual, generalSections: sections };
-  }, [pathname]);
+  }, [pathname, fabContext]);
 
   const quickModalKind: QuickModalKind | null =
     activeModal && activeModal !== "order" && activeModal !== "recipe"

@@ -105,7 +105,7 @@ export default function PedidosPage() {
     deleteOrderPayment,
   } = useGastrelia();
 
-  const { setFilterConfig, setHideDock } = useFloatingFilter();
+  const { setFilterConfig, setHideDock, setFabContext } = useFloatingFilter();
   const confirm = useConfirm();
 
   const [tab, setTab] = useState<"orders" | "clients">("orders");
@@ -126,8 +126,9 @@ export default function PedidosPage() {
   const [payMethod, setPayMethod] = useState<PaymentMethod>("transferencia");
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  // Register contextual white Filter FAB on Pedidos tab
+  // Register contextual white Filter FAB & (+) FAB context per tab
   useEffect(() => {
+    setFabContext(tab === "orders" ? "pedidos:orders" : "pedidos:clients");
     if (tab === "orders") {
       setFilterConfig({
         title: "Filtrar pedidos por estado",
@@ -138,8 +139,11 @@ export default function PedidosPage() {
     } else {
       setFilterConfig(null);
     }
-    return () => setFilterConfig(null);
-  }, [tab, statusFilter, setFilterConfig]);
+    return () => {
+      setFilterConfig(null);
+      setFabContext(null);
+    };
+  }, [tab, statusFilter, setFilterConfig, setFabContext]);
 
   // Hide floating dock whenever detail or edit modal is open
   useEffect(() => {

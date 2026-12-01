@@ -74,7 +74,7 @@ export default function CocinaPage() {
     deliverKitchenOrder,
   } = useGastrelia();
 
-  const { setFilterConfig, setHideDock } = useFloatingFilter();
+  const { setFilterConfig, setHideDock, setFabContext } = useFloatingFilter();
 
   const [view, setView] = useState<"cocina" | "pedidos">("cocina");
   const [viewAnimated, setViewAnimated] = useState(false);
@@ -107,8 +107,9 @@ export default function CocinaPage() {
   const [dragState, setDragState] = useState<DragState | null>(null);
   const dragRef = useRef<DragState | null>(null);
 
-  // Register contextual white Filter FAB
+  // Register contextual white Filter FAB & (+) FAB context per view
   useEffect(() => {
+    setFabContext(view === "cocina" ? "cocina:cocina" : "cocina:pedidos");
     if (view === "cocina") {
       setFilterConfig({
         title: "Filtrar etapas de cocina",
@@ -124,8 +125,11 @@ export default function CocinaPage() {
         onChange: setPendingFilter,
       });
     }
-    return () => setFilterConfig(null);
-  }, [view, stageFilter, pendingFilter, setFilterConfig]);
+    return () => {
+      setFilterConfig(null);
+      setFabContext(null);
+    };
+  }, [view, stageFilter, pendingFilter, setFilterConfig, setFabContext]);
 
   // Hide floating dock whenever Focus Mode is open
   useEffect(() => {

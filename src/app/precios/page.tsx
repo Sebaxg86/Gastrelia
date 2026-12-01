@@ -10,11 +10,12 @@ import {
   ArrowLeft,
   TrendingUp,
   Package,
-  ChevronRight,
   Receipt,
   FileText,
   History,
   SlidersHorizontal,
+  Scale,
+  Check,
 } from "lucide-react";
 import { useGastrelia } from "@/lib/store";
 import { useFloatingFilter } from "@/lib/floating-filter";
@@ -56,9 +57,9 @@ export default function PreciosPage() {
   const {
     ingredients,
     suppliers,
+    prices,
     seasons,
     activeSeason,
-    addIngredient,
     deleteIngredient,
     adjustIngredientStock,
     setIngredientStock,
@@ -68,13 +69,15 @@ export default function PreciosPage() {
     getIngredientPriceHistory,
   } = useGastrelia();
 
-  const { setFilterConfig, setHideDock } = useFloatingFilter();
+  const { setFilterConfig, setHideDock, setFabContext } = useFloatingFilter();
   const confirm = useConfirm();
 
+  const [tab, setTab] = useState<"insumos" | "comparativa">("insumos");
+  const [tabAnimated, setTabAnimated] = useState(false);
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
 
-  // Ingredient Detail Modal (delegated cleanly with blur!)
+  // Ingredient Detail Modal
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [renderedIng, setRenderedIng] = useState<Ingredient | null>(null);
   const [detailClosing, setDetailClosing] = useState(false);
@@ -94,13 +97,13 @@ export default function PreciosPage() {
   );
   const [priceNotes, setPriceNotes] = useState("");
 
-  // New Ingredient Modal
-  const [newModalOpen, setNewModalOpen] = useState(false);
-  const [newModalClosing, setNewModalClosing] = useState(false);
-  const [newIngName, setNewIngName] = useState("");
-  const [newIngCat, setNewIngCat] = useState<IngredientCategory>("proteinas");
-  const [newIngUnit, setNewIngUnit] = useState<BaseUnit>("kg");
-  const [newIngSupplier, setNewIngSupplier] = useState("");
+  // Adapt (+) FAB contextual actions to the active tab!
+  useEffect(() => {
+    setFabContext(
+      tab === "insumos" ? "precios:insumos" : "precios:comparativa"
+    );
+    return () => setFabContext(null);
+  }, [tab, setFabContext]);
 
   // Register contextual white Filter FAB
   useEffect(() => {
@@ -113,22 +116,21 @@ export default function PreciosPage() {
     return () => setFilterConfig(null);
   }, [categoryFilter, setFilterConfig]);
 
-  // Hide dock when any modal is open
+  // Hide dock when detail modal is open
   useEffect(() => {
-    setHideDock(selectedId !== null || newModalOpen);
+    setHideDock(selectedId !== null);
     return () => setHideDock(false);
-  }, [selectedId, newModalOpen, setHideDock]);
+  }, [selectedId, setHideDock]);
 
-  // Keep renderedIng synced with live store updates
   const liveSelectedIng = useMemo(
-    () => (selectedId ? ingredients.find((i) => i.id === selectedId) ?? null : null),
+    () =>
+      selectedId ? ingredients.find((i) => i.id === selectedId) ?? null : null,
     [ingredients, selectedId]
   );
 
   useEffect(() => {
     if (liveSelectedIng) {
       if (liveSelectedIng.id !== prevDetailIdRef.current) {
-        setDetailTab("summary");
         setAddingPrice(false);
       }
       prevDetailIdRef.current = liveSelectedIng.id;
@@ -150,31 +152,14 @@ export default function PreciosPage() {
     return () => clearTimeout(t);
   }, [detailClosing]);
 
-  const closeNewModal = () => {
-    if (!newModalOpen || newModalClosing) return;
-    setNewModalClosing(true);
-  };
-
   useEffect(() => {
-    if (!newModalClosing) return;
-    const t = setTimeout(() => {
-      setNewModalOpen(false);
-      setNewModalClosing(false);
-    }, 240);
-    return () => clearTimeout(t);
-  }, [newModalClosing]);
-
-  useEffect(() => {
-    if (!renderedIng && !newModalOpen) return;
+    if (!renderedIng) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        if (newModalOpen) setNewModalClosing(true);
-        else setSelectedId(null);
-      }
+      if (e.key === "Escape") setSelectedId(null);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [renderedIng, newModalOpen]);
+  }, [renderedIng]);
 
   const filteredIngredients = useMemo(() => {
     return ingredients.filter((ing) => {
@@ -186,6 +171,63 @@ export default function PreciosPage() {
     });
   }, [ingredients, categoryFilter, search]);
 
+  // Build Comparativa Matrix: latest normalized unitPrice per (ingredientId, supplierId)
+  const comparisonData = useMemo(() => {
+    // Map: ingredientId -> Map<supplierId, { unitPrice, recordedAt }>
+    const matrix = new Map<
+      string,
+      Map<string, { unitPrice: number; recordedAt: string }>
+    >();
+    const activeSupplierIds = new Set<string>();
+
+    // Sort newest first so first entry per (ingredient, supplier) is latest
+    const sorted = [...prices].sort((a, b) =>
+      b.recordedAt.localeCompare(a.recordedAt)
+    );
+
+    for (const p of sorted) {
+      if (!p.supplierId) continue;
+      let supMap = matrix.get(p.ingredientId);
+      if (!supMap) {
+        supMap = new Map();
+        matrix.set(p.ingredientId, supMap);
+      }
+      if (!supMap.has(p.supplierId)) {
+        supMap.set(p.supplierId, {
+          unitPrice: p.unitPrice,
+          recordedAt: p.recordedAt,
+        });
+        activeSupplierIds.add(p.supplierId);
+      }
+    }
+
+    const activeSuppliers = suppliers.filter((s) =>
+      activeSupplierIds.has(s.id)
+    );
+
+    const rows = filteredIngredients
+      .map((ing) => {
+        const supMap = matrix.get(ing.id);
+        if (!supMap || supMap.size === 0) return null;
+        const vals = Array.from(supMap.values()).map((v) => v.unitPrice);
+        const minPrice = Math.min(...vals);
+        const maxPrice = Math.max(...vals);
+        const savings =
+          vals.length > 1 ? Number((maxPrice - minPrice).toFixed(2)) : 0;
+        return {
+          ingredient: ing,
+          supMap,
+          minPrice,
+          savings,
+          supplierCount: supMap.size,
+        };
+      })
+      .filter((r): r is NonNullable<typeof r> => r !== null)
+      .sort((a, b) => b.supplierCount - a.supplierCount);
+
+    return { activeSuppliers, rows };
+  }, [prices, suppliers, filteredIngredients]);
+
   const selectedHistory = useMemo(
     () => (renderedIng ? getIngredientPriceHistory(renderedIng.id) : []),
     [renderedIng, getIngredientPriceHistory]
@@ -195,6 +237,14 @@ export default function PreciosPage() {
     () => (renderedIng ? getIngredientPriceSummary(renderedIng.id) : null),
     [renderedIng, getIngredientPriceSummary]
   );
+
+  const openIngredientDetail = (
+    ingId: string,
+    initialTab: "summary" | "history" = "summary"
+  ) => {
+    setDetailTab(initialTab);
+    setSelectedId(ingId);
+  };
 
   const openNestedPriceForm = () => {
     if (!renderedIng) return;
@@ -231,22 +281,6 @@ export default function PreciosPage() {
     setDetailTab("history");
   };
 
-  const handleCreateIngredient = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newIngName.trim()) return;
-    const created = addIngredient({
-      name: newIngName.trim(),
-      category: newIngCat,
-      baseUnit: newIngUnit,
-      preferredSupplierId: newIngSupplier || undefined,
-      notes: "",
-    });
-    setNewIngName("");
-    setNewIngSupplier("");
-    closeNewModal();
-    setTimeout(() => setSelectedId(created.id), 250);
-  };
-
   const previewUnitPrice = useMemo(() => {
     if (!renderedIng) return null;
     const p = parseFloat(priceVal);
@@ -257,8 +291,7 @@ export default function PreciosPage() {
 
   const inputClass =
     "w-full h-10 rounded-xl border border-slate-200 bg-slate-50/80 px-3.5 text-sm text-slate-900 placeholder:text-slate-400 hover:border-slate-300 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 transition-all";
-  const labelClass =
-    "block text-xs font-semibold text-slate-600 mb-1.5";
+  const labelClass = "block text-xs font-semibold text-slate-600 mb-1.5";
 
   const activeCategoryLabel =
     categoryFilter === "all"
@@ -267,7 +300,7 @@ export default function PreciosPage() {
 
   return (
     <div className="space-y-5 min-w-0">
-      {/* Clean Header */}
+      {/* Clean Header (No + button up top — handled by contextual + FAB!) */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-2.5 flex-wrap">
           <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900">
@@ -285,107 +318,289 @@ export default function PreciosPage() {
           )}
         </div>
 
-        <div className="flex items-center gap-2">
-          <div className="relative flex-1 sm:flex-none">
-            <Search className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Buscar insumo..."
-              className="h-10 pl-10 pr-3.5 rounded-xl bg-white border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 w-full sm:w-60 focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 transition-all"
-            />
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              setNewModalClosing(false);
-              setNewModalOpen(true);
-            }}
-            className="cursor-pointer h-10 px-4 rounded-xl bg-slate-900 text-white text-xs sm:text-sm font-semibold hover:bg-slate-800 active:scale-95 inline-flex items-center gap-1.5 shrink-0 transition-all"
-          >
-            <Plus className="h-4 w-4" />
-            <span>Insumo</span>
-          </button>
+        <div className="relative w-full sm:w-64">
+          <Search className="h-4 w-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Buscar insumo..."
+            className="w-full h-10 pl-10 pr-3.5 rounded-xl bg-white border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 transition-all"
+          />
         </div>
       </div>
 
-      {/* ================= CLEAN, LEGIBLE FULL-WIDTH LIST ================= */}
-      {filteredIngredients.length === 0 ? (
-        <div className="rounded-3xl bg-white border border-slate-200/90 p-12 text-center space-y-2">
-          <div className="h-12 w-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
-            <Package className="h-6 w-6" />
-          </div>
-          <p className="text-base font-semibold text-slate-900">
-            Sin resultados
-          </p>
-          <p className="text-sm text-slate-400">
-            Prueba otra búsqueda o cambia el filtro.
-          </p>
-        </div>
-      ) : (
-        <div className="bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-xs divide-y divide-slate-100">
-          {filteredIngredients.map((ing) => {
-            const summary = getIngredientPriceSummary(ing.id);
-            const stock = ing.stockQuantity ?? 0;
+      {/* Standardized Full-Width Animated Segmented Control: Insumos | Comparativa */}
+      <div className="relative grid grid-cols-2 p-1 rounded-xl bg-slate-200/75 border border-slate-200/80">
+        <div
+          aria-hidden="true"
+          className={`absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-lg bg-white shadow-xs transition-transform duration-300 ease-out ${
+            tab === "comparativa" ? "translate-x-full" : "translate-x-0"
+          }`}
+        />
+        <button
+          type="button"
+          onClick={() => {
+            if (tab !== "insumos") {
+              setTabAnimated(true);
+              setTab("insumos");
+            }
+          }}
+          className={`cursor-pointer relative z-10 h-10 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors duration-200 ${
+            tab === "insumos"
+              ? "text-slate-900"
+              : "text-slate-500 hover:text-slate-800"
+          }`}
+        >
+          <Package
+            className={`h-4 w-4 ${
+              tab === "insumos" ? "text-indigo-600" : "text-slate-400"
+            }`}
+          />
+          <span>Insumos ({filteredIngredients.length})</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            if (tab !== "comparativa") {
+              setTabAnimated(true);
+              setTab("comparativa");
+            }
+          }}
+          className={`cursor-pointer relative z-10 h-10 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 transition-colors duration-200 ${
+            tab === "comparativa"
+              ? "text-slate-900"
+              : "text-slate-500 hover:text-slate-800"
+          }`}
+        >
+          <Scale
+            className={`h-4 w-4 ${
+              tab === "comparativa" ? "text-emerald-600" : "text-slate-400"
+            }`}
+          />
+          <span>Comparativa ({comparisonData.rows.length})</span>
+        </button>
+      </div>
 
-            return (
-              <button
-                key={ing.id}
-                type="button"
-                onClick={() => setSelectedId(ing.id)}
-                className="cursor-pointer w-full px-5 py-4 flex items-center justify-between gap-4 text-left hover:bg-slate-50/90 active:bg-slate-100/70 transition-colors group"
-              >
-                {/* Left: Clear Ingredient Name + Category */}
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm sm:text-base font-semibold text-slate-900 truncate">
-                    {ing.name}
-                  </p>
-                  <p className="text-xs text-slate-400 mt-0.5 truncate">
-                    {getIngredientCategoryLabel(ing.category)}
-                  </p>
-                </div>
+      {/* ================= TAB CONTENT ================= */}
+      <div key={tab} className={tabAnimated ? "animate-tab-enter" : ""}>
+        {tab === "insumos" ? (
+          /* ================= TAB 1: CLEAN INSUMOS + STOCK + PRECIO TABLE ================= */
+          filteredIngredients.length === 0 ? (
+            <div className="rounded-3xl bg-white border border-slate-200/90 p-12 text-center space-y-2">
+              <div className="h-12 w-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+                <Package className="h-6 w-6" />
+              </div>
+              <p className="text-base font-semibold text-slate-900">
+                Sin insumos encontrados
+              </p>
+              <p className="text-sm text-slate-400">
+                Usa el botón <strong>+</strong> abajo para agregar uno nuevo.
+              </p>
+            </div>
+          ) : (
+            <div className="bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-xs">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500">
+                    <tr>
+                      <th className="py-3 pl-5 pr-3 font-semibold">Insumo</th>
+                      <th className="py-3 px-3 font-semibold text-right">
+                        Stock
+                      </th>
+                      <th className="py-3 pl-3 pr-5 font-semibold text-right">
+                        Precio
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {filteredIngredients.map((ing) => {
+                      const summary = getIngredientPriceSummary(ing.id);
+                      const stock = ing.stockQuantity ?? 0;
 
-                {/* Right: Stock Pill + Clean Unit Price + Chevron */}
-                <div className="flex items-center gap-3 sm:gap-5 shrink-0">
-                  <span
-                    className={`hidden sm:inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold tabular-nums ${
-                      stock > 0
-                        ? "bg-emerald-50 text-emerald-700"
-                        : "bg-slate-100 text-slate-400"
-                    }`}
-                  >
-                    {stock} {ing.baseUnit}
-                  </span>
-
-                  <div className="text-right tabular-nums">
-                    <p className="text-sm sm:text-base font-bold text-slate-900 leading-tight">
-                      {summary.latest ? formatMXN(summary.latest.unitPrice) : "—"}
-                      <span className="text-xs font-normal text-slate-400 ml-0.5">
-                        /{ing.baseUnit}
-                      </span>
-                    </p>
-                    {summary.changePct !== null && summary.changePct !== 0 && (
-                      <p
-                        className={`text-[11px] font-semibold mt-0.5 ${
-                          summary.changePct > 0
-                            ? "text-rose-600"
-                            : "text-emerald-600"
-                        }`}
+                      return (
+                        <tr
+                          key={ing.id}
+                          onClick={() => openIngredientDetail(ing.id, "summary")}
+                          className="cursor-pointer hover:bg-slate-50/90 active:bg-indigo-50/40 transition-colors"
+                        >
+                          <td className="py-4 pl-5 pr-3">
+                            <p className="font-semibold text-slate-900 leading-snug">
+                              {ing.name}
+                            </p>
+                            <p className="text-xs text-slate-400 mt-0.5">
+                              {getIngredientCategoryLabel(ing.category)}
+                            </p>
+                          </td>
+                          <td className="py-4 px-3 text-right whitespace-nowrap tabular-nums">
+                            <span
+                              className={`inline-flex items-center px-2.5 py-1 rounded-lg text-xs sm:text-sm font-semibold ${
+                                stock > 0
+                                  ? "bg-emerald-50 text-emerald-700"
+                                  : "bg-slate-100 text-slate-400"
+                              }`}
+                            >
+                              {stock} {ing.baseUnit}
+                            </span>
+                          </td>
+                          <td className="py-4 pl-3 pr-5 text-right whitespace-nowrap tabular-nums">
+                            <p className="font-bold text-slate-900 leading-tight">
+                              {summary.latest
+                                ? formatMXN(summary.latest.unitPrice)
+                                : "—"}
+                              <span className="text-xs font-normal text-slate-400 ml-0.5">
+                                /{ing.baseUnit}
+                              </span>
+                            </p>
+                            {summary.changePct !== null &&
+                              summary.changePct !== 0 && (
+                                <p
+                                  className={`text-[11px] font-semibold mt-0.5 ${
+                                    summary.changePct > 0
+                                      ? "text-rose-600"
+                                      : "text-emerald-600"
+                                  }`}
+                                >
+                                  {summary.changePct > 0 ? "+" : ""}
+                                  {summary.changePct}%
+                                </p>
+                              )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )
+        ) : (
+          /* ================= TAB 2: COMPARATIVA POR PROVEEDORES ================= */
+          comparisonData.rows.length === 0 ? (
+            <div className="rounded-3xl bg-white border border-slate-200/90 p-12 text-center space-y-2.5">
+              <div className="h-12 w-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+                <Scale className="h-6 w-6" />
+              </div>
+              <p className="text-base font-semibold text-slate-900">
+                Sin comparativas todavía
+              </p>
+              <p className="text-sm text-slate-400 max-w-sm mx-auto">
+                Usa el botón <strong>+</strong> abajo y elige{" "}
+                <strong>Agregar comparativa</strong> para cotizar insumos entre
+                tus proveedores.
+              </p>
+            </div>
+          ) : (
+            <div className="bg-white border border-slate-200/90 rounded-2xl overflow-hidden shadow-xs">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500">
+                    <tr>
+                      <th className="py-3 pl-5 pr-4 font-semibold sticky left-0 bg-slate-50 z-10 min-w-[170px] border-r border-slate-200/70">
+                        Insumo
+                      </th>
+                      {comparisonData.activeSuppliers.map((sup) => (
+                        <th
+                          key={sup.id}
+                          className="py-3 px-4 font-semibold text-right whitespace-nowrap"
+                        >
+                          {sup.name}
+                        </th>
+                      ))}
+                      <th className="py-3 pl-4 pr-5 font-semibold text-right whitespace-nowrap">
+                        Mejor
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {comparisonData.rows.map((row) => (
+                      <tr
+                        key={row.ingredient.id}
+                        onClick={() =>
+                          openIngredientDetail(row.ingredient.id, "history")
+                        }
+                        className="cursor-pointer group hover:bg-slate-50/90 active:bg-indigo-50/40 transition-colors"
                       >
-                        {summary.changePct > 0 ? "+" : ""}
-                        {summary.changePct}%
-                      </p>
-                    )}
-                  </div>
+                        <td className="py-4 pl-5 pr-4 sticky left-0 bg-white group-hover:bg-slate-50/90 z-10 border-r border-slate-100 transition-colors">
+                          <p className="font-semibold text-slate-900 leading-snug">
+                            {row.ingredient.name}
+                          </p>
+                          <p className="text-xs text-slate-400 mt-0.5">
+                            por {row.ingredient.baseUnit}
+                          </p>
+                        </td>
 
-                  <ChevronRight className="h-4 w-4 text-slate-300 group-hover:text-slate-500 transition-colors" />
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      )}
+                        {comparisonData.activeSuppliers.map((sup) => {
+                          const entry = row.supMap.get(sup.id);
+                          if (!entry) {
+                            return (
+                              <td
+                                key={sup.id}
+                                className="py-4 px-4 text-right text-slate-300 tabular-nums whitespace-nowrap"
+                              >
+                                —
+                              </td>
+                            );
+                          }
+                          const isBest =
+                            entry.unitPrice === row.minPrice &&
+                            row.supplierCount > 1;
+                          const diffPct =
+                            row.minPrice > 0 && entry.unitPrice > row.minPrice
+                              ? Math.round(
+                                  ((entry.unitPrice - row.minPrice) /
+                                    row.minPrice) *
+                                    100
+                                )
+                              : 0;
+
+                          return (
+                            <td
+                              key={sup.id}
+                              className={`py-4 px-4 text-right tabular-nums whitespace-nowrap ${
+                                isBest ? "bg-emerald-50/55" : ""
+                              }`}
+                            >
+                              <span
+                                className={`inline-flex items-center justify-end gap-1 ${
+                                  isBest
+                                    ? "font-bold text-emerald-700"
+                                    : "font-semibold text-slate-700"
+                                }`}
+                              >
+                                {isBest && (
+                                  <Check className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                                )}
+                                {formatMXN(entry.unitPrice)}
+                              </span>
+                              {diffPct > 0 && (
+                                <p className="text-[11px] font-medium text-rose-500 mt-0.5">
+                                  +{diffPct}%
+                                </p>
+                              )}
+                            </td>
+                          );
+                        })}
+
+                        <td className="py-4 pl-4 pr-5 text-right tabular-nums whitespace-nowrap">
+                          <p className="font-bold text-emerald-600">
+                            {formatMXN(row.minPrice)}
+                          </p>
+                          {row.savings > 0 && (
+                            <p className="text-[11px] font-medium text-slate-400 mt-0.5">
+                              Ahorras {formatMXN(row.savings)}
+                            </p>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )
+        )}
+      </div>
 
       {/* ================= INGREDIENT DETAIL & HISTORY MODAL ================= */}
       {renderedIng && (
@@ -447,7 +662,6 @@ export default function PreciosPage() {
                 className="flex-1 min-h-0 flex flex-col overflow-hidden"
               >
                 <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4 animate-tab-enter">
-                  {/* Type Toggle */}
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
@@ -475,7 +689,6 @@ export default function PreciosPage() {
                     </button>
                   </div>
 
-                  {/* Price + Qty + Unit */}
                   <div className="grid grid-cols-12 gap-2.5">
                     <div className="col-span-5">
                       <label className={labelClass}>Precio (MXN)</label>
@@ -519,7 +732,6 @@ export default function PreciosPage() {
                     </div>
                   </div>
 
-                  {/* Supplier & Date */}
                   <div className="grid grid-cols-2 gap-2.5">
                     <div>
                       <label className={labelClass}>Proveedor</label>
@@ -547,7 +759,6 @@ export default function PreciosPage() {
                     </div>
                   </div>
 
-                  {/* Season & Optional Note */}
                   <div className="grid grid-cols-2 gap-2.5">
                     <div>
                       <label className={labelClass}>Temporada</label>
@@ -576,7 +787,6 @@ export default function PreciosPage() {
                   </div>
                 </div>
 
-                {/* Pinned Footer with Live Unit Price Preview */}
                 <div className="px-5 py-4 border-t border-slate-100 bg-slate-50/80 flex items-center justify-between gap-4 shrink-0 pb-safe">
                   <div>
                     <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
@@ -597,7 +807,7 @@ export default function PreciosPage() {
                 </div>
               </form>
             ) : (
-              /* ---------- MAIN VIEW: SEPARATED TABS (RESUMEN | HISTORIAL) ---------- */
+              /* ---------- MAIN VIEW: RESUMEN | HISTORIAL ---------- */
               <>
                 <div className="px-5 pt-3.5 pb-1 shrink-0">
                   <div className="relative grid grid-cols-2 p-1 rounded-xl bg-slate-100 border border-slate-200/70">
@@ -642,7 +852,6 @@ export default function PreciosPage() {
                 >
                   {detailTab === "summary" ? (
                     <div className="space-y-4">
-                      {/* Price Metrics */}
                       <div className="grid grid-cols-2 gap-3">
                         <div className="rounded-2xl bg-slate-50/90 border border-slate-200/80 p-4">
                           <p className="text-xs font-medium text-slate-500">
@@ -670,7 +879,6 @@ export default function PreciosPage() {
                         </div>
                       </div>
 
-                      {/* Tactile Inventory Stepper */}
                       <div className="rounded-2xl bg-slate-50/90 border border-slate-200/80 p-4 flex items-center justify-between gap-3">
                         <div>
                           <p className="text-sm font-semibold text-slate-900">
@@ -716,7 +924,6 @@ export default function PreciosPage() {
                         </div>
                       </div>
 
-                      {/* Preferred Supplier Info */}
                       {renderedIng.preferredSupplierId && (
                         <div className="rounded-2xl bg-slate-50/90 border border-slate-200/80 px-4 py-3 flex items-center justify-between text-sm">
                           <span className="text-slate-500">
@@ -731,7 +938,6 @@ export default function PreciosPage() {
                       )}
                     </div>
                   ) : (
-                    /* Price History List */
                     <div className="space-y-2">
                       {selectedHistory.map((entry) => {
                         const sup = suppliers.find(
@@ -804,7 +1010,6 @@ export default function PreciosPage() {
                   )}
                 </div>
 
-                {/* Pinned Footer */}
                 <div className="px-5 py-4 border-t border-slate-100 bg-slate-50/80 flex items-center justify-between gap-3 shrink-0 pb-safe">
                   <button
                     type="button"
@@ -836,114 +1041,6 @@ export default function PreciosPage() {
                 </div>
               </>
             )}
-          </div>
-        </div>
-      )}
-
-      {/* ================= NEW INGREDIENT MODAL ================= */}
-      {newModalOpen && (
-        <div
-          onClick={closeNewModal}
-          className={`fixed inset-0 lg:pl-64 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 backdrop-blur-md bg-slate-950/40 ${
-            newModalClosing
-              ? "modal-backdrop-out pointer-events-none"
-              : "modal-backdrop-in pointer-events-auto"
-          }`}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className={`w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-white border border-slate-200/90 shadow-2xl overflow-hidden ${
-              newModalClosing ? "modal-card-out" : "modal-card-in"
-            }`}
-          >
-            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className="h-10 w-10 rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-100 flex items-center justify-center shrink-0">
-                  <Package className="h-5 w-5" />
-                </div>
-                <h2 className="text-base font-bold text-slate-900">
-                  Nuevo insumo
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={closeNewModal}
-                className="cursor-pointer h-9 w-9 rounded-full bg-slate-100 text-slate-500 hover:bg-slate-200 hover:text-slate-900 active:scale-90 flex items-center justify-center transition-all"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <form onSubmit={handleCreateIngredient}>
-              <div className="p-5 space-y-4">
-                <div>
-                  <label className={labelClass}>Nombre</label>
-                  <input
-                    type="text"
-                    required
-                    autoFocus
-                    placeholder="Ej. Pierna de cerdo"
-                    value={newIngName}
-                    onChange={(e) => setNewIngName(e.target.value)}
-                    className={inputClass}
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className={labelClass}>Categoría</label>
-                    <select
-                      value={newIngCat}
-                      onChange={(e) =>
-                        setNewIngCat(e.target.value as IngredientCategory)
-                      }
-                      className={`${inputClass} cursor-pointer`}
-                    >
-                      {INGREDIENT_CATEGORIES.map((c) => (
-                        <option key={c.value} value={c.value}>
-                          {c.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className={labelClass}>Unidad base</label>
-                    <select
-                      value={newIngUnit}
-                      onChange={(e) => setNewIngUnit(e.target.value as BaseUnit)}
-                      className={`${inputClass} cursor-pointer`}
-                    >
-                      {BASE_UNITS.map((u) => (
-                        <option key={u.value} value={u.value}>
-                          {u.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-                <div>
-                  <label className={labelClass}>Proveedor preferido</label>
-                  <select
-                    value={newIngSupplier}
-                    onChange={(e) => setNewIngSupplier(e.target.value)}
-                    className={`${inputClass} cursor-pointer`}
-                  >
-                    <option value="">Sin asignar</option>
-                    {suppliers.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-              <div className="px-5 py-4 border-t border-slate-100 bg-slate-50/80 pb-safe">
-                <button
-                  type="submit"
-                  className="cursor-pointer w-full h-11 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-800 hover:shadow-md active:scale-[0.97] transition-all shadow-sm"
-                >
-                  Guardar insumo
-                </button>
-              </div>
-            </form>
           </div>
         </div>
       )}

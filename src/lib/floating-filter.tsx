@@ -20,6 +20,8 @@ interface FloatingFilterContextValue {
   setFilterConfig: (config: FloatingFilterConfig | null) => void;
   hideDock: boolean;
   setHideDock: (hidden: boolean) => void;
+  fabContext: string | null;
+  setFabContext: (ctx: string | null) => void;
 }
 
 const FloatingFilterContext = createContext<FloatingFilterContextValue>({
@@ -27,6 +29,8 @@ const FloatingFilterContext = createContext<FloatingFilterContextValue>({
   setFilterConfig: () => {},
   hideDock: false,
   setHideDock: () => {},
+  fabContext: null,
+  setFabContext: () => {},
 });
 
 export function FloatingFilterProvider({
@@ -37,6 +41,7 @@ export function FloatingFilterProvider({
   const [filterConfig, setFilterConfigState] =
     useState<FloatingFilterConfig | null>(null);
   const [hideDock, setHideDockState] = useState(false);
+  const [fabContext, setFabContextState] = useState<string | null>(null);
 
   const setFilterConfig = useCallback((config: FloatingFilterConfig | null) => {
     setFilterConfigState(config);
@@ -46,9 +51,20 @@ export function FloatingFilterProvider({
     setHideDockState(hidden);
   }, []);
 
+  const setFabContext = useCallback((ctx: string | null) => {
+    setFabContextState(ctx);
+  }, []);
+
   return (
     <FloatingFilterContext.Provider
-      value={{ filterConfig, setFilterConfig, hideDock, setHideDock }}
+      value={{
+        filterConfig,
+        setFilterConfig,
+        hideDock,
+        setHideDock,
+        fabContext,
+        setFabContext,
+      }}
     >
       {children}
     </FloatingFilterContext.Provider>

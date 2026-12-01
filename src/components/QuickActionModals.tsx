@@ -26,6 +26,8 @@ import {
   AlertCircle,
   Clock,
   ShoppingCart,
+  Scale,
+  Trash2,
 } from "lucide-react";
 import { useGastrelia } from "@/lib/store";
 import {
@@ -48,6 +50,8 @@ import {
 
 export type QuickModalKind =
   | "shopping"
+  | "ingredient"
+  | "comparison"
   | "price"
   | "stock"
   | "expense"
@@ -75,6 +79,18 @@ const MODAL_META: Record<
     subtitle: "Anota un insumo por comprar y con qué proveedor",
     icon: ShoppingCart,
     badgeClass: "bg-indigo-50 text-indigo-600 border-indigo-100",
+  },
+  ingredient: {
+    title: "Agregar insumo",
+    subtitle: "Da de alta un ingrediente, unidad y stock inicial",
+    icon: Package,
+    badgeClass: "bg-indigo-50 text-indigo-600 border-indigo-100",
+  },
+  comparison: {
+    title: "Agregar comparativa",
+    subtitle: "Compara el precio de un insumo entre proveedores",
+    icon: Scale,
+    badgeClass: "bg-emerald-50 text-emerald-600 border-emerald-100",
   },
   price: {
     title: "Registrar precio",
@@ -184,6 +200,23 @@ export function QuickActionModals({
   const [nestIngCat, setNestIngCat] = useState<IngredientCategory>("proteinas");
   const [nestIngUnit, setNestIngUnit] = useState<BaseUnit>("kg");
 
+  // Standalone new ingredient form ("ingredient")
+  const [newIngName, setNewIngName] = useState("");
+  const [newIngCat, setNewIngCat] = useState<IngredientCategory>("proteinas");
+  const [newIngUnit, setNewIngUnit] = useState<BaseUnit>("kg");
+  const [newIngStock, setNewIngStock] = useState("0");
+
+  // Comparison form ("comparison"): compare multiple suppliers for 1 ingredient
+  interface CompDraftRow {
+    id: string;
+    supplierId: string;
+    price: string;
+    qty: string;
+    unit: BaseUnit;
+  }
+  const [compRows, setCompRows] = useState<CompDraftRow[]>([]);
+  const [compTargetRowId, setCompTargetRowId] = useState<string | null>(null);
+
   // Stock form
   const [stockMode, setStockMode] = useState<"add" | "set">("add");
   const [stockQty, setStockQty] = useState("");
@@ -237,7 +270,8 @@ export function QuickActionModals({
       if (
         activeModal === "price" ||
         activeModal === "stock" ||
-        activeModal === "shopping"
+        activeModal === "shopping" ||
+        activeModal === "comparison"
       ) {
         const first = ingredients[0];
         setIngId(first?.id ?? "");
@@ -251,6 +285,32 @@ export function QuickActionModals({
         setStockMode("add");
         setShopQty("1");
         setShopNote("");
+        if (activeModal === "comparison") {
+          const u = first?.baseUnit ?? "kg";
+          setCompRows([
+            {
+              id: "c1",
+              supplierId: suppliers[0]?.id ?? "",
+              price: "",
+              qty: "1",
+              unit: u,
+            },
+            {
+              id: "c2",
+              supplierId: suppliers[1]?.id ?? "",
+              price: "",
+              qty: "1",
+              unit: u,
+            },
+          ]);
+          setCompTargetRowId(null);
+        }
+      } else if (activeModal === "ingredient") {
+        setNewIngName("");
+        setNewIngCat("proteinas");
+        setNewIngUnit("kg");
+        setNewIngStock("0");
+        setSupId("");
       } else if (activeModal === "payment") {
         const firstOrd = pendingOrders[0];
         setPayOrderId(firstOrd?.id ?? "");
@@ -287,7 +347,7 @@ export function QuickActionModals({
       prevModalRef.current = null;
       setIsClosing(true);
     }
-  }, [activeModal, ingredients, pendingOrders]);
+  }, [activeModal, ingredients, pendingOrders, suppliers]);
 
   useEffect(() => {
     if (!isClosing) return;
@@ -434,6 +494,10 @@ export function QuickActionModals({
                 {nestedStep
                   ? renderedModal === "shopping"
                     ? "Al guardar regresarás a tu lista de compras"
+                    : renderedModal === "ingredient"
+                    ? "Al guardar regresarás a tu nuevo insumo"
+                    : renderedModal === "comparison"
+                    ? "Al guardar regresarás a tu comparativa"
                     : "Al guardar regresarás automáticamente a tu precio"
                   : meta.subtitle}
               </p>
@@ -476,6 +540,19 @@ export function QuickActionModals({
                 isFavorite: false,
               });
               setSupId(created.id);
+              if (renderedModal === "comparison") {
+                setCompRows((prev) => {
+                  const targetId =
+                    compTargetRowId ??
+                    prev.find((r) => !r.supplierId)?.id ??
+                    prev[prev.length - 1]?.id;
+                  if (!targetId) return prev;
+                  return prev.map((r) =>
+                    r.id === targetId ? { ...r, supplierId: created.id } : r
+                  );
+                });
+                setCompTargetRowId(null);
+              }
               setSupName("");
               setSupPhone("");
               setSupLoc("");
@@ -574,6 +651,11 @@ export function QuickActionModals({
               setIngId(created.id);
               setPkgUnit(created.baseUnit);
               setShopUnit(created.baseUnit);
+              if (renderedModal === "comparison") {
+                setCompRows((prev) =>
+                  prev.map((r) => ({ ...r, unit: created.baseUnit }))
+                );
+              }
               setNestIngName("");
               setNestedStep(null);
             }}
@@ -830,6 +912,448 @@ export function QuickActionModals({
               </button>
             </div>
           </form>
+        ) : renderedModal === "ingredient" ? (
+          /* ================= MODAL: AGREGAR INSUMO ================= */
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!newIngName.trim()) return;
+              const stockNum = parseFloat(newIngStock);
+              addIngredient({
+                name: newIngName.trim(),
+                category: newIngCat,
+                baseUnit: newIngUnit,
+                stockQuantity: !isNaN(stockNum) && stockNum > 0 ? stockNum : 0,
+                preferredSupplierId: supId || undefined,
+                notes: "",
+              });
+              finishQuickSave("Insumo agregado");
+            }}
+            className="flex-1 min-h-0 flex flex-col overflow-hidden"
+          >
+            <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3.5">
+              <div className={cardClass}>
+                <div>
+                  <label className={labelClass}>Nombre del insumo</label>
+                  <input
+                    type="text"
+                    required
+                    autoFocus
+                    placeholder="Ej. Lomo de cerdo limpio"
+                    value={newIngName}
+                    onChange={(e) => setNewIngName(e.target.value)}
+                    className={inputClass}
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className={labelClass}>Categoría</label>
+                    <select
+                      value={newIngCat}
+                      onChange={(e) =>
+                        setNewIngCat(e.target.value as IngredientCategory)
+                      }
+                      className={`${inputClass} cursor-pointer`}
+                    >
+                      {INGREDIENT_CATEGORIES.map((c) => (
+                        <option key={c.value} value={c.value}>
+                          {c.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className={labelClass}>Unidad base</label>
+                    <select
+                      value={newIngUnit}
+                      onChange={(e) => setNewIngUnit(e.target.value as BaseUnit)}
+                      className={`${inputClass} cursor-pointer`}
+                    >
+                      {BASE_UNITS.map((u) => (
+                        <option key={u.value} value={u.value}>
+                          {u.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+                <div>
+                  <label className={labelClass}>
+                    Stock inicial ({newIngUnit})
+                  </label>
+                  <input
+                    type="number"
+                    step="any"
+                    min="0"
+                    value={newIngStock}
+                    onFocus={(e) => e.currentTarget.select()}
+                    onChange={(e) => setNewIngStock(e.target.value)}
+                    className={`${inputClass} tabular-nums font-semibold`}
+                  />
+                </div>
+              </div>
+
+              <div className={cardClass}>
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 inline-flex items-center gap-1">
+                      <Store className="h-3 w-3 text-indigo-600" />
+                      Proveedor preferido (opcional)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSupName("");
+                        setSupPhone("");
+                        setSupLoc("");
+                        setSupHours("");
+                        setNestedStep("new_supplier");
+                      }}
+                      className="cursor-pointer px-2 py-0.5 -mr-1.5 rounded-md text-[11px] font-semibold text-indigo-600 hover:bg-indigo-50 active:scale-95 inline-flex items-center gap-0.5 transition-all duration-150"
+                    >
+                      <Plus className="h-3 w-3" />
+                      Nuevo proveedor
+                    </button>
+                  </div>
+                  <select
+                    value={supId}
+                    onChange={(e) => setSupId(e.target.value)}
+                    className={`${inputClass} cursor-pointer`}
+                  >
+                    <option value="">Sin asignar</option>
+                    {suppliers.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div className={footerClass}>
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  Stock inicial
+                </p>
+                <p className="text-lg font-bold text-slate-900 tabular-nums leading-tight">
+                  {parseFloat(newIngStock) || 0} {newIngUnit}
+                </p>
+              </div>
+              <button type="submit" className={ctaClass}>
+                Guardar insumo
+              </button>
+            </div>
+          </form>
+        ) : renderedModal === "comparison" ? (
+          /* ================= MODAL: AGREGAR COMPARATIVA POR PROVEEDORES ================= */
+          (() => {
+            const baseUnit = selectedIngredient?.baseUnit ?? "kg";
+            const computedRows = compRows.map((row) => {
+              const p = parseFloat(row.price);
+              const q = parseFloat(row.qty);
+              const unitPrice =
+                !isNaN(p) && p > 0 && !isNaN(q) && q > 0
+                  ? calculateNormalizedUnitPrice(p, q, row.unit, baseUnit)
+                  : null;
+              return { ...row, unitPrice };
+            });
+            const validPrices = computedRows
+              .map((r) => r.unitPrice)
+              .filter((v): v is number => v !== null);
+            const bestUnitPrice =
+              validPrices.length > 0 ? Math.min(...validPrices) : null;
+            const validCount = computedRows.filter(
+              (r) => r.supplierId && r.unitPrice !== null
+            ).length;
+
+            return (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!ingId) return;
+                  const toSave = computedRows.filter(
+                    (r) => r.supplierId && r.unitPrice !== null
+                  );
+                  if (toSave.length === 0) return;
+                  const today = new Date().toISOString().slice(0, 10);
+                  for (const row of toSave) {
+                    addPriceEntry({
+                      ingredientId: ingId,
+                      supplierId: row.supplierId,
+                      seasonId: activeSeason?.id,
+                      price: parseFloat(row.price),
+                      packageQuantity: parseFloat(row.qty) || 1,
+                      packageUnit: row.unit,
+                      entryType: "quote",
+                      recordedAt: today,
+                      notes: "Comparativa de proveedores",
+                    });
+                  }
+                  finishQuickSave(
+                    toSave.length > 1
+                      ? `${toSave.length} precios comparados guardados`
+                      : "Comparativa guardada"
+                  );
+                }}
+                className="flex-1 min-h-0 flex flex-col overflow-hidden"
+              >
+                <div className="flex-1 overflow-y-auto px-5 py-4 space-y-3.5">
+                  {/* Card 1: Insumo a comparar */}
+                  <div className={cardClass}>
+                    <div>
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 inline-flex items-center gap-1">
+                          <Package className="h-3 w-3 text-indigo-600" />
+                          Insumo a comparar
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setNestIngName("");
+                            setNestedStep("new_ingredient");
+                          }}
+                          className="cursor-pointer px-2 py-0.5 -mr-1.5 rounded-md text-[11px] font-semibold text-indigo-600 hover:bg-indigo-50 active:scale-95 inline-flex items-center gap-0.5 transition-all duration-150"
+                        >
+                          <Plus className="h-3 w-3" />
+                          Nuevo insumo
+                        </button>
+                      </div>
+                      <select
+                        value={ingId}
+                        required
+                        onChange={(e) => {
+                          const id = e.target.value;
+                          setIngId(id);
+                          const ing = ingredients.find((x) => x.id === id);
+                          if (ing) {
+                            setCompRows((prev) =>
+                              prev.map((r) => ({ ...r, unit: ing.baseUnit }))
+                            );
+                          }
+                        }}
+                        className={`${inputClass} cursor-pointer`}
+                      >
+                        {ingredients.map((i) => (
+                          <option key={i.id} value={i.id}>
+                            {i.name} ({i.baseUnit})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* Card 2: Precios por proveedor */}
+                  <div className={cardClass}>
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 inline-flex items-center gap-1">
+                        <Store className="h-3 w-3 text-indigo-600" />
+                        Cotizaciones por proveedor
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCompTargetRowId(null);
+                          setSupName("");
+                          setSupPhone("");
+                          setSupLoc("");
+                          setSupHours("");
+                          setNestedStep("new_supplier");
+                        }}
+                        className="cursor-pointer px-2 py-0.5 -mr-1.5 rounded-md text-[11px] font-semibold text-indigo-600 hover:bg-indigo-50 active:scale-95 inline-flex items-center gap-0.5 transition-all duration-150"
+                      >
+                        <Plus className="h-3 w-3" />
+                        Nuevo proveedor
+                      </button>
+                    </div>
+
+                    <div className="space-y-2.5">
+                      {computedRows.map((row, idx) => {
+                        const isBest =
+                          row.unitPrice !== null &&
+                          bestUnitPrice !== null &&
+                          row.unitPrice === bestUnitPrice &&
+                          validPrices.length > 1;
+                        return (
+                          <div
+                            key={row.id}
+                            className={`rounded-xl border p-3 space-y-2 transition-colors ${
+                              isBest
+                                ? "bg-emerald-50/50 border-emerald-200"
+                                : "bg-slate-50/70 border-slate-200/80"
+                            }`}
+                          >
+                            <div className="flex items-center gap-2">
+                              <select
+                                value={row.supplierId}
+                                onChange={(e) =>
+                                  setCompRows((prev) =>
+                                    prev.map((r) =>
+                                      r.id === row.id
+                                        ? { ...r, supplierId: e.target.value }
+                                        : r
+                                    )
+                                  )
+                                }
+                                className={`${inputClass} bg-white cursor-pointer flex-1`}
+                              >
+                                <option value="">
+                                  Seleccionar proveedor {idx + 1}...
+                                </option>
+                                {suppliers.map((s) => (
+                                  <option key={s.id} value={s.id}>
+                                    {s.name}
+                                  </option>
+                                ))}
+                              </select>
+                              {compRows.length > 1 && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setCompRows((prev) =>
+                                      prev.filter((r) => r.id !== row.id)
+                                    )
+                                  }
+                                  aria-label="Quitar fila"
+                                  className="cursor-pointer h-9 w-9 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 active:scale-90 flex items-center justify-center shrink-0 transition-all"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              )}
+                            </div>
+
+                            <div className="grid grid-cols-12 gap-2">
+                              <div className="col-span-5 relative">
+                                <span className="text-xs font-semibold text-slate-400 absolute left-3 top-1/2 -translate-y-1/2">
+                                  $
+                                </span>
+                                <input
+                                  type="number"
+                                  step="0.01"
+                                  min="0.01"
+                                  placeholder="Precio"
+                                  value={row.price}
+                                  onChange={(e) =>
+                                    setCompRows((prev) =>
+                                      prev.map((r) =>
+                                        r.id === row.id
+                                          ? { ...r, price: e.target.value }
+                                          : r
+                                      )
+                                    )
+                                  }
+                                  className={`${inputClass} bg-white pl-7 font-semibold tabular-nums`}
+                                />
+                              </div>
+                              <div className="col-span-3">
+                                <input
+                                  type="number"
+                                  step="any"
+                                  min="0.01"
+                                  placeholder="Cant."
+                                  value={row.qty}
+                                  onChange={(e) =>
+                                    setCompRows((prev) =>
+                                      prev.map((r) =>
+                                        r.id === row.id
+                                          ? { ...r, qty: e.target.value }
+                                          : r
+                                      )
+                                    )
+                                  }
+                                  className={`${inputClass} bg-white tabular-nums`}
+                                />
+                              </div>
+                              <div className="col-span-4">
+                                <select
+                                  value={row.unit}
+                                  onChange={(e) =>
+                                    setCompRows((prev) =>
+                                      prev.map((r) =>
+                                        r.id === row.id
+                                          ? {
+                                              ...r,
+                                              unit: e.target.value as BaseUnit,
+                                            }
+                                          : r
+                                      )
+                                    )
+                                  }
+                                  className={`${inputClass} bg-white cursor-pointer`}
+                                >
+                                  {BASE_UNITS.map((u) => (
+                                    <option key={u.value} value={u.value}>
+                                      {u.value}
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+                            </div>
+
+                            {row.unitPrice !== null && (
+                              <div className="flex items-center justify-between text-[11px] pt-0.5">
+                                <span className="text-slate-500">
+                                  Normalizado:{" "}
+                                  <strong className="text-slate-900 tabular-nums">
+                                    {formatMXN(row.unitPrice)} / {baseUnit}
+                                  </strong>
+                                </span>
+                                {isBest && (
+                                  <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-semibold">
+                                    Mejor precio
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCompRows((prev) => [
+                          ...prev,
+                          {
+                            id: `c-${Date.now()}`,
+                            supplierId: "",
+                            price: "",
+                            qty: "1",
+                            unit: baseUnit,
+                          },
+                        ])
+                      }
+                      className="cursor-pointer w-full h-9 rounded-xl border border-dashed border-slate-300 text-xs font-semibold text-slate-600 hover:bg-slate-50 hover:border-slate-400 hover:text-slate-900 active:scale-[0.98] inline-flex items-center justify-center gap-1.5 transition-all"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      Añadir otro proveedor
+                    </button>
+                  </div>
+                </div>
+
+                <div className={footerClass}>
+                  <div>
+                    <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                      Mejor precio
+                    </p>
+                    <p className="text-lg font-bold text-emerald-600 tabular-nums leading-tight">
+                      {bestUnitPrice !== null
+                        ? `${formatMXN(bestUnitPrice)} / ${baseUnit}`
+                        : "—"}
+                    </p>
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={validCount === 0}
+                    className={`${ctaClass} disabled:opacity-40 disabled:cursor-not-allowed`}
+                  >
+                    Guardar ({validCount})
+                  </button>
+                </div>
+              </form>
+            );
+          })()
         ) : renderedModal === "price" ? (
           /* ================= MODAL 1: REGISTRAR PRECIO ================= */
           <form
