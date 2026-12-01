@@ -280,3 +280,13 @@ create table if not exists public.shopping_items (
 
 create index if not exists idx_shopping_items_season on public.shopping_items(season_id, is_purchased);
 create index if not exists idx_shopping_items_transaction on public.shopping_items(transaction_id);
+
+-- ----------------------------------------------------------------------------
+-- 11. PERFILES Y SEGURIDAD MULTI-USUARIO (RLS POR `auth.uid()`)
+-- Ver migración `DB/migrations/migration-2026-12-01-02-auth-rls.sql`:
+--   - `public.profiles` sincronizada por trigger desde `auth.users`
+--   - Columna `user_id uuid references auth.users(id) on delete cascade default auth.uid()` en las 11 tablas principales
+--   - `revoke all ... from anon, public` + `enable/force row level security` en las 16 tablas
+--   - Políticas estrictas por propietario en tablas principales e hijas
+--   - Función `public.claim_legacy_workspace()` de un solo uso para el propietario inicial
+-- ----------------------------------------------------------------------------

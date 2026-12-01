@@ -21,6 +21,7 @@ import {
   SEED_TRANSACTIONS,
 } from "@/lib/seed-data";
 import { getSupabaseClient, isSupabaseConfigured } from "@/lib/supabase";
+import { useAuth } from "@/lib/auth";
 import {
   fetchAllFromSupabase,
   sbDeleteClient,
@@ -53,7 +54,6 @@ import {
   sbUpsertRecipe,
   sbUpsertShoppingItem,
   sbUpsertTransaction,
-  seedRemoteDatabase,
 } from "@/lib/supabase-sync";
 import {
   calculateNormalizedUnitPrice,
@@ -294,6 +294,21 @@ interface GastreliaContextValue extends GastreliaState {
   resetDemoData: () => void;
 }
 
+const EMPTY_STATE: GastreliaState = {
+  seasons: [],
+  activeSeasonId: "",
+  suppliers: [],
+  ingredients: [],
+  prices: [],
+  notes: [],
+  recipes: [],
+  packages: [],
+  clients: [],
+  orders: [],
+  transactions: [],
+  shoppingItems: [],
+};
+
 const DEFAULT_STATE: GastreliaState = {
   seasons: SEED_SEASONS,
   activeSeasonId: SEED_SEASONS[0].id,
@@ -323,37 +338,63 @@ function makeUuid(): string {
 const GastreliaContext = createContext<GastreliaContextValue | null>(null);
 
 export function GastreliaProvider({ children }: { children: React.ReactNode }) {
-  const [state, setState] = useState<GastreliaState>(DEFAULT_STATE);
+  const { user, isLoading: authLoading } = useAuth();
+  const [state, setState] = useState<GastreliaState>(
+    isSupabaseConfigured ? EMPTY_STATE : DEFAULT_STATE
+  );
   const [isHydrated, setIsHydrated] = useState(false);
 
-  // Hydrate from Supabase (if configured) or localStorage
+  // Hydrate strictly scoped to the authenticated user (or local fallback if Supabase isn't configured)
   useEffect(() => {
     let cancelled = false;
 
     async function hydrate() {
       const sb = getSupabaseClient();
       if (sb) {
+        if (authLoading) return;
+
+        // Signed out -> immediately wipe memory & legacy localStorage, never query Supabase
+        if (!user) {
+          if (!cancelled) {
+            setState(EMPTY_STATE);
+            setIsHydrated(false);
+          }
+          try {
+            window.localStorage.removeItem(STORAGE_KEY);
+          } catch {
+            // ignore
+          }
+          return;
+        }
+
+        if (!cancelled) setIsHydrated(false);
+
         try {
+          // One-time atomic claim of legacy pre-auth rows for the very first owner account
+          await sb.rpc("claim_legacy_workspace");
+
           let remote = await fetchAllFromSupabase(sb);
-          const isEmpty =
+          const isBrandNewUser =
             remote.seasons.length === 0 &&
             remote.suppliers.length === 0 &&
             remote.ingredients.length === 0;
 
-          if (isEmpty) {
-            remote = await seedRemoteDatabase(sb, {
-              seasons: SEED_SEASONS,
-              suppliers: SEED_SUPPLIERS,
-              ingredients: SEED_INGREDIENTS,
-              prices: SEED_PRICES,
-              notes: SEED_NOTES,
-              recipes: SEED_RECIPES,
-              packages: SEED_PACKAGES,
-              clients: SEED_CLIENTS,
-              orders: SEED_ORDERS,
-              transactions: SEED_TRANSACTIONS,
-              shoppingItems: [],
-            });
+          if (isBrandNewUser) {
+            // Give brand-new Google accounts a clean private active season (no fake demo money!)
+            const currentYear = new Date().getFullYear();
+            const starterSeason: Season = {
+              id: makeUuid(),
+              name: `Navidad ${currentYear}`,
+              year: currentYear,
+              status: "active",
+              notes: "",
+              createdAt: new Date().toISOString(),
+            };
+            await sbInsertSeason(sb, starterSeason);
+            remote = {
+              ...remote,
+              seasons: [starterSeason],
+            };
           }
 
           if (!cancelled) {
@@ -370,10 +411,15 @@ export function GastreliaProvider({ children }: { children: React.ReactNode }) {
           return;
         } catch (err) {
           console.error("Error cargando datos desde Supabase:", err);
+          if (!cancelled) {
+            setState(EMPTY_STATE);
+            setIsHydrated(true);
+          }
+          return;
         }
       }
 
-      // Fallback local mode
+      // Fallback local mode (only when NEXT_PUBLIC_SUPABASE_URL is not configured)
       try {
         const rawV2 = window.localStorage.getItem(STORAGE_KEY);
         const rawV1 = !rawV2
@@ -423,7 +469,7 @@ export function GastreliaProvider({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [user, authLoading]);
 
   // Persist to localStorage only in local mode
   useEffect(() => {

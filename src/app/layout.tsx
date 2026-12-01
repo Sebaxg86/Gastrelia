@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
+import { AuthProvider } from "@/lib/auth";
 import { GastreliaProvider } from "@/lib/store";
+import { AuthGate } from "@/components/AuthGate";
 import { AppShell } from "@/components/AppShell";
 
 const inter = Inter({
@@ -43,9 +45,13 @@ export default function RootLayout({
   return (
     <html lang="es-MX" className={inter.variable}>
       <body className="antialiased bg-slate-50 text-slate-900 selection:bg-indigo-600/15">
-        <GastreliaProvider>
-          <AppShell>{children}</AppShell>
-        </GastreliaProvider>
+        <AuthProvider>
+          <GastreliaProvider>
+            <AuthGate>
+              <AppShell>{children}</AppShell>
+            </AuthGate>
+          </GastreliaProvider>
+        </AuthProvider>
       </body>
     </html>
   );

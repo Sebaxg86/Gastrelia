@@ -7,6 +7,7 @@ import React, {
   useRef,
   useState,
 } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -20,12 +21,15 @@ import {
   ShoppingCart,
   Wallet,
   Flame,
-  Cloud,
   HardDrive,
+  ShieldCheck,
+  LogOut,
+  X,
 } from "lucide-react";
+import { useAuth } from "@/lib/auth";
 import { useGastrelia } from "@/lib/store";
 import { FloatingFilterProvider } from "@/lib/floating-filter";
-import { ConfirmDialogProvider } from "@/lib/confirm-dialog";
+import { ConfirmDialogProvider, useConfirm } from "@/lib/confirm-dialog";
 import { FloatingActionHub } from "@/components/FloatingActionHub";
 
 interface NavItem {
@@ -70,6 +74,215 @@ const MOBILE_TABS: NavItem[] = [
   { href: "/recetario", label: "Recetas", shortLabel: "Recetas", icon: ChefHat },
   { href: "/finanzas", label: "Finanzas", shortLabel: "Finanzas", icon: Wallet },
 ];
+
+function UserAvatar({
+  avatarUrl,
+  initials,
+  sizeClass = "h-8 w-8 text-xs",
+}: {
+  avatarUrl: string | null;
+  initials: string;
+  sizeClass?: string;
+}) {
+  const [imgErr, setImgErr] = useState(false);
+
+  if (avatarUrl && !imgErr) {
+    return (
+      /* eslint-disable-next-line @next/next/no-img-element */
+      <img
+        src={avatarUrl}
+        alt={initials}
+        referrerPolicy="no-referrer"
+        onError={() => setImgErr(true)}
+        className={`${sizeClass} rounded-full object-cover border border-slate-200 shrink-0`}
+      />
+    );
+  }
+
+  return (
+    <div
+      className={`${sizeClass} rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 font-bold flex items-center justify-center shrink-0`}
+    >
+      {initials}
+    </div>
+  );
+}
+
+function SidebarAccountFooter({
+  storageMode,
+}: {
+  storageMode: "supabase" | "local";
+}) {
+  const { profile, signOut } = useAuth();
+  const confirm = useConfirm();
+
+  const handleSignOut = async () => {
+    const ok = await confirm({
+      title: "¿Cerrar sesión?",
+      description:
+        "Tus datos quedan seguros en la nube. Tendrás que volver a entrar con Google para acceder.",
+      confirmLabel: "Cerrar sesión",
+      tone: "warning",
+    });
+    if (ok) await signOut();
+  };
+
+  if (!profile) {
+    return (
+      <div className="px-4 py-3 border-t border-slate-100">
+        <div className="flex items-center gap-2 text-[11px] text-slate-500">
+          {storageMode === "supabase" ? (
+            <>
+              <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+              <span>Nube protegida</span>
+            </>
+          ) : (
+            <>
+              <HardDrive className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+              <span>Modo local</span>
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="px-3 py-3 border-t border-slate-100 space-y-2">
+      <div className="flex items-center gap-2.5 px-1.5">
+        <UserAvatar
+          avatarUrl={profile.avatarUrl}
+          initials={profile.initials}
+          sizeClass="h-8 w-8 text-[11px]"
+        />
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-semibold text-slate-900 truncate leading-tight">
+            {profile.displayName}
+          </p>
+          <p className="text-[10px] text-emerald-600 font-medium inline-flex items-center gap-1 mt-0.5">
+            <ShieldCheck className="h-3 w-3 shrink-0" />
+            <span className="truncate">Nube protegida</span>
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={handleSignOut}
+          title="Cerrar sesión"
+          aria-label="Cerrar sesión"
+          className="cursor-pointer h-8 w-8 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 active:scale-90 flex items-center justify-center shrink-0 transition-all"
+        >
+          <LogOut className="h-4 w-4" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function MobileAccountButton() {
+  const { profile, signOut } = useAuth();
+  const [open, setOpen] = useState(false);
+  const [closing, setClosing] = useState(false);
+
+  useEffect(() => {
+    if (!closing) return;
+    const t = setTimeout(() => {
+      setOpen(false);
+      setClosing(false);
+    }, 220);
+    return () => clearTimeout(t);
+  }, [closing]);
+
+  if (!profile) return null;
+
+  const closeSheet = () => {
+    if (!open || closing) return;
+    setClosing(true);
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          setClosing(false);
+          setOpen(true);
+        }}
+        aria-label="Cuenta"
+        className="cursor-pointer active:scale-90 transition-transform shrink-0"
+      >
+        <UserAvatar
+          avatarUrl={profile.avatarUrl}
+          initials={profile.initials}
+          sizeClass="h-9 w-9 text-xs"
+        />
+      </button>
+
+      {open &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            onClick={closeSheet}
+            className={`fixed inset-0 z-50 flex items-end justify-center bg-slate-950/40 backdrop-blur-md p-0 ${
+              closing
+                ? "modal-backdrop-out pointer-events-none"
+                : "modal-backdrop-in pointer-events-auto"
+            }`}
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className={`w-full rounded-t-3xl bg-white border-t border-slate-200 shadow-2xl p-5 pb-safe space-y-4 ${
+                closing ? "modal-card-out" : "modal-card-in"
+              }`}
+            >
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <UserAvatar
+                    avatarUrl={profile.avatarUrl}
+                    initials={profile.initials}
+                    sizeClass="h-11 w-11 text-sm"
+                  />
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-slate-900 truncate">
+                      {profile.displayName}
+                    </p>
+                    <p className="text-xs text-slate-500 truncate">
+                      {profile.email}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={closeSheet}
+                  aria-label="Cerrar"
+                  className="cursor-pointer h-9 w-9 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center shrink-0"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="rounded-xl bg-emerald-50/80 border border-emerald-200/80 px-3.5 py-2.5 flex items-center gap-2 text-xs font-medium text-emerald-900">
+                <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0" />
+                <span>Tu información está protegida y privada en la nube.</span>
+              </div>
+
+              <button
+                type="button"
+                onClick={async () => {
+                  closeSheet();
+                  await signOut();
+                }}
+                className="cursor-pointer w-full h-11 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm font-semibold hover:bg-rose-100 active:scale-[0.98] inline-flex items-center justify-center gap-2 transition-all"
+              >
+                <LogOut className="h-4 w-4" />
+                Cerrar sesión
+              </button>
+            </div>
+          </div>,
+          document.body
+        )}
+    </>
+  );
+}
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -221,22 +434,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           ))}
         </nav>
 
-        {/* Footer Sync Badge */}
-        <div className="px-4 py-3 border-t border-slate-100">
-          <div className="flex items-center gap-2 text-[11px] text-slate-500">
-            {storageMode === "supabase" ? (
-              <>
-                <Cloud className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
-                <span>Nube activa</span>
-              </>
-            ) : (
-              <>
-                <HardDrive className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                <span>Modo local</span>
-              </>
-            )}
-          </div>
-        </div>
+        {/* Footer Account & Protected Sync Badge */}
+        <SidebarAccountFooter storageMode={storageMode} />
       </aside>
 
       {/* ================= Mobile / iPhone Top Bar ================= */}
@@ -297,6 +496,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             >
               <BookOpen className="h-4 w-4" />
             </Link>
+            <MobileAccountButton />
           </div>
         </div>
       </header>
