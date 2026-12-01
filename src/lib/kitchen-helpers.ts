@@ -37,6 +37,63 @@ export function formatKitchenQty(val: number): string {
   return String(rounded);
 }
 
+export function formatDayMonth(dateStr?: string): string {
+  if (!dateStr) return "Sin fecha";
+  const [, month, day] = dateStr.split("T")[0].split("-");
+  if (!month || !day) return dateStr;
+  const months = [
+    "ene",
+    "feb",
+    "mar",
+    "abr",
+    "may",
+    "jun",
+    "jul",
+    "ago",
+    "sep",
+    "oct",
+    "nov",
+    "dic",
+  ];
+  return `${parseInt(day, 10)} ${months[parseInt(month, 10) - 1] ?? ""}`.trim();
+}
+
+const IGNORED_DIETARY_VALUES = new Set([
+  "ninguna",
+  "ninguno",
+  "ninguna.",
+  "ninguno.",
+  "no",
+  "n/a",
+  "na",
+  "-",
+  "sin alergias",
+  "sin restricciones",
+]);
+
+export function getKitchenAlerts(
+  dietaryNotes?: string,
+  orderNotes?: string
+): { dietary?: string; orderNote?: string } {
+  const cleanDietary = dietaryNotes?.trim() ?? "";
+  const cleanOrder = orderNotes?.trim() ?? "";
+  return {
+    dietary:
+      cleanDietary && !IGNORED_DIETARY_VALUES.has(cleanDietary.toLowerCase())
+        ? cleanDietary
+        : undefined,
+    orderNote: cleanOrder || undefined,
+  };
+}
+
+export function parseInstructionSteps(instructions: string): string[] {
+  if (!instructions.trim()) return [];
+  return instructions
+    .split(/\r?\n+/)
+    .map((line) => line.replace(/^\s*(?:\d+[\.\)\-]|[\-\*•])\s*/, "").trim())
+    .filter(Boolean);
+}
+
 export function formatElapsedTime(isoDate?: string): string {
   if (!isoDate) return "";
   const ms = Date.now() - new Date(isoDate).getTime();

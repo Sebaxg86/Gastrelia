@@ -209,8 +209,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </header>
 
       {/* ================= Main Workspace (with dedicated bottom dock clearance) ================= */}
-      <main className="flex-1 lg:pl-64 pb-44 lg:pb-36">
-        <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-8 py-5 lg:py-6">
+      <main className="flex-1 min-w-0 w-full lg:pl-64 pb-44 lg:pb-36">
+        <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-7 py-5 lg:py-6">
           {children}
         </div>
       </main>
