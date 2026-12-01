@@ -134,21 +134,6 @@ export function PackagesTab({
                 <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     type="button"
-                    onClick={() => {
-                      const target = renderedPkg;
-                      setSelectedId(null);
-                      setTimeout(() => {
-                        setEditingPkg(target);
-                        setFormOpen(true);
-                      }, 220);
-                    }}
-                    className="cursor-pointer h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-300 active:scale-95 inline-flex items-center gap-1.5 transition-all"
-                  >
-                    <Edit3 className="h-3.5 w-3.5" />
-                    <span className="hidden sm:inline">Editar</span>
-                  </button>
-                  <button
-                    type="button"
                     onClick={async () => {
                       const ok = await confirm({
                         title: `¿Eliminar "${renderedPkg.name}"?`,

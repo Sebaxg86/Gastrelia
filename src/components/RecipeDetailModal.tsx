@@ -85,12 +85,14 @@ export function RecipeDetailModal({
 
   const [scaleFactor, setScaleFactor] = useState<number>(1);
   const [activeTab, setActiveTab] = useState<"cost" | "steps">("cost");
+  const [tabAnimated, setTabAnimated] = useState(false);
 
   useEffect(() => {
     if (recipe) {
       if (recipe.id !== prevIdRef.current) {
         setScaleFactor(1);
         setActiveTab("cost");
+        setTabAnimated(false);
       }
       prevIdRef.current = recipe.id;
       setRendered(recipe);
@@ -191,17 +193,6 @@ export function RecipeDetailModal({
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
-              onClick={() => {
-                onClose();
-                setTimeout(() => onEdit(rendered), 220);
-              }}
-              className="cursor-pointer h-9 px-3 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-300 active:scale-95 inline-flex items-center gap-1.5 transition-all"
-            >
-              <Edit3 className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Editar</span>
-            </button>
-            <button
-              type="button"
               onClick={async () => {
                 const ok = await confirm({
                   title: `¿Eliminar "${rendered.name}"?`,
@@ -269,7 +260,10 @@ export function RecipeDetailModal({
             />
             <button
               type="button"
-              onClick={() => setActiveTab("cost")}
+              onClick={() => {
+                setTabAnimated(true);
+                setActiveTab("cost");
+              }}
               className={`cursor-pointer relative z-10 h-9 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors ${
                 activeTab === "cost"
                   ? "text-slate-900"
@@ -281,7 +275,10 @@ export function RecipeDetailModal({
             </button>
             <button
               type="button"
-              onClick={() => setActiveTab("steps")}
+              onClick={() => {
+                setTabAnimated(true);
+                setActiveTab("steps");
+              }}
               className={`cursor-pointer relative z-10 h-9 rounded-lg text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 transition-colors ${
                 activeTab === "steps"
                   ? "text-slate-900"
@@ -297,7 +294,9 @@ export function RecipeDetailModal({
         {/* Scrollable Content */}
         <div
           key={activeTab}
-          className="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-4 animate-tab-enter"
+          className={`flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-4 ${
+            tabAnimated ? "animate-tab-enter" : ""
+          }`}
         >
           {activeTab === "cost" ? (
             <>
