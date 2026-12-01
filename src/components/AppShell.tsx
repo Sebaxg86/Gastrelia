@@ -1,8 +1,8 @@
 "use client";
 
-import React from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard,
   TrendingUp,
@@ -67,8 +67,69 @@ const MOBILE_TABS: NavItem[] = [
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const { seasons, activeSeason, setActiveSeasonId, storageMode } =
     useGastrelia();
+
+  const [pendingPath, setPendingPath] = useState<string | null>(null);
+  const [isLeaving, setIsLeaving] = useState(false);
+  const navTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const safetyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Reset exit transition cleanly when Next.js finishes navigating
+  useEffect(() => {
+    if (navTimerRef.current) clearTimeout(navTimerRef.current);
+    if (safetyTimerRef.current) clearTimeout(safetyTimerRef.current);
+    setIsLeaving(false);
+    setPendingPath(null);
+    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+  }, [pathname]);
+
+  useEffect(() => {
+    return () => {
+      if (navTimerRef.current) clearTimeout(navTimerRef.current);
+      if (safetyTimerRef.current) clearTimeout(safetyTimerRef.current);
+    };
+  }, []);
+
+  const isPathActive = (targetPath: string, href: string) =>
+    href === "/" ? targetPath === "/" : targetPath.startsWith(href);
+
+  const handleNav = useCallback(
+    (e: React.MouseEvent<HTMLAnchorElement>, href: string) => {
+      if (
+        e.metaKey ||
+        e.ctrlKey ||
+        e.shiftKey ||
+        e.altKey ||
+        e.button !== 0
+      ) {
+        return;
+      }
+      if (isPathActive(pathname, href)) {
+        e.preventDefault();
+        return;
+      }
+      e.preventDefault();
+      if (navTimerRef.current) clearTimeout(navTimerRef.current);
+      if (safetyTimerRef.current) clearTimeout(safetyTimerRef.current);
+
+      setPendingPath(href);
+      setIsLeaving(true);
+
+      navTimerRef.current = setTimeout(() => {
+        router.push(href);
+      }, 125);
+
+      safetyTimerRef.current = setTimeout(() => {
+        setIsLeaving(false);
+        setPendingPath(null);
+      }, 750);
+    },
+    [pathname, router]
+  );
+
+  const effectivePath = pendingPath ?? pathname;
 
   return (
     <FloatingFilterProvider>
@@ -78,7 +139,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 bg-white border-r border-slate-200 z-30">
         {/* Brand */}
         <div className="px-5 h-16 flex items-center justify-between border-b border-slate-100">
-          <Link href="/" className="flex items-center gap-2.5">
+          <Link
+            href="/"
+            onClick={(e) => handleNav(e, "/")}
+            className="flex items-center gap-2.5 active:scale-95 transition-transform"
+          >
             <div className="h-8 w-8 rounded-lg bg-slate-900 text-white flex items-center justify-center font-bold text-sm tracking-tight">
               G
             </div>
@@ -117,22 +182,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <div className="space-y-0.5">
                 {group.items.map((item) => {
                   const Icon = item.icon;
-                  const active =
-                    item.href === "/"
-                      ? pathname === "/"
-                      : pathname.startsWith(item.href);
+                  const active = isPathActive(effectivePath, item.href);
                   return (
                     <Link
                       key={item.href}
                       href={item.href}
-                      className={`flex items-center gap-2.5 px-2.5 h-9 rounded-lg text-[13px] font-medium transition ${
+                      onClick={(e) => handleNav(e, item.href)}
+                      className={`flex items-center gap-2.5 px-2.5 h-9 rounded-lg text-[13px] font-medium active:scale-[0.98] transition-all duration-200 ${
                         active
-                          ? "bg-slate-900 text-white"
+                          ? "bg-slate-900 text-white shadow-xs"
                           : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                       }`}
                     >
                       <Icon
-                        className={`h-4 w-4 shrink-0 ${
+                        className={`h-4 w-4 shrink-0 transition-colors duration-200 ${
                           active ? "text-indigo-300" : "text-slate-400"
                         }`}
                       />
@@ -187,22 +250,37 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="flex items-center gap-1.5 shrink-0">
             <Link
               href="/compras"
+              onClick={(e) => handleNav(e, "/compras")}
               aria-label="Compras"
-              className="h-9 w-9 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 flex items-center justify-center"
+              className={`h-9 w-9 rounded-lg border flex items-center justify-center active:scale-90 transition-all ${
+                isPathActive(effectivePath, "/compras")
+                  ? "bg-slate-900 text-white border-slate-900"
+                  : "border-slate-200 bg-slate-50 text-slate-700"
+              }`}
             >
               <ShoppingCart className="h-4 w-4" />
             </Link>
             <Link
               href="/cocina"
+              onClick={(e) => handleNav(e, "/cocina")}
               aria-label="Cocina"
-              className="h-9 w-9 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 flex items-center justify-center"
+              className={`h-9 w-9 rounded-lg border flex items-center justify-center active:scale-90 transition-all ${
+                isPathActive(effectivePath, "/cocina")
+                  ? "bg-slate-900 text-white border-slate-900"
+                  : "border-slate-200 bg-slate-50 text-slate-700"
+              }`}
             >
               <Flame className="h-4 w-4" />
             </Link>
             <Link
               href="/cuaderno"
+              onClick={(e) => handleNav(e, "/cuaderno")}
               aria-label="Cuaderno"
-              className="h-9 w-9 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 flex items-center justify-center"
+              className={`h-9 w-9 rounded-lg border flex items-center justify-center active:scale-90 transition-all ${
+                isPathActive(effectivePath, "/cuaderno")
+                  ? "bg-slate-900 text-white border-slate-900"
+                  : "border-slate-200 bg-slate-50 text-slate-700"
+              }`}
             >
               <BookOpen className="h-4 w-4" />
             </Link>
@@ -210,10 +288,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
-      {/* ================= Main Workspace (with dedicated bottom dock clearance) ================= */}
+      {/* ================= Main Workspace (Standardized Enter/Exit Page Transitions) ================= */}
       <main className="flex-1 min-w-0 w-full lg:pl-64 pb-44 lg:pb-36">
         <div className="max-w-[1360px] mx-auto px-4 sm:px-6 lg:px-7 py-5 lg:py-6">
-          {children}
+          <div
+            key={pathname}
+            className={isLeaving ? "page-exit" : "page-enter"}
+          >
+            {children}
+          </div>
         </div>
       </main>
 
@@ -225,20 +308,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="grid grid-cols-5 px-1 pt-1.5">
           {MOBILE_TABS.map((item) => {
             const Icon = item.icon;
-            const active =
-              item.href === "/"
-                ? pathname === "/"
-                : pathname.startsWith(item.href);
+            const active = isPathActive(effectivePath, item.href);
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex flex-col items-center justify-center py-1 transition ${
+                onClick={(e) => handleNav(e, item.href)}
+                className={`flex flex-col items-center justify-center py-1 active:scale-90 transition-all duration-150 ${
                   active ? "text-slate-900" : "text-slate-400"
                 }`}
               >
                 <Icon
-                  className={`h-5 w-5 ${
+                  className={`h-5 w-5 transition-colors ${
                     active ? "text-indigo-600 stroke-[2.25]" : ""
                   }`}
                 />

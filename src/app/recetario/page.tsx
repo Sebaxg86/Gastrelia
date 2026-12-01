@@ -62,35 +62,9 @@ export default function RecetarioPage() {
     <div className="space-y-5">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900">
-            Recetas y Paquetes
-          </h1>
-          <div className="inline-flex p-0.5 rounded-lg bg-slate-100 border border-slate-200">
-            <button
-              type="button"
-              onClick={() => setActiveTab("recipes")}
-              className={`px-3 h-7 rounded-md text-xs font-medium transition ${
-                activeTab === "recipes"
-                  ? "bg-white text-slate-900 shadow-2xs"
-                  : "text-slate-500 hover:text-slate-900"
-              }`}
-            >
-              Recetas ({recipes.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("packages")}
-              className={`px-3 h-7 rounded-md text-xs font-medium transition ${
-                activeTab === "packages"
-                  ? "bg-white text-slate-900 shadow-2xs"
-                  : "text-slate-500 hover:text-slate-900"
-              }`}
-            >
-              Paquetes
-            </button>
-          </div>
-        </div>
+        <h1 className="text-xl sm:text-2xl font-semibold tracking-tight text-slate-900">
+          Recetas y Paquetes
+        </h1>
 
         {activeTab === "recipes" && (
           <div className="flex flex-wrap items-center gap-2">
@@ -122,7 +96,7 @@ export default function RecetarioPage() {
                 setEditingRecipe(null);
                 setModalOpen(true);
               }}
-              className="h-9 px-3.5 rounded-lg bg-slate-900 text-white text-xs font-medium inline-flex items-center gap-1.5 hover:bg-slate-800"
+              className="cursor-pointer h-9 px-3.5 rounded-lg bg-slate-900 text-white text-xs font-medium inline-flex items-center gap-1.5 hover:bg-slate-800 active:scale-95 transition-all"
             >
               <Plus className="h-3.5 w-3.5" />
               Nueva receta
@@ -131,6 +105,39 @@ export default function RecetarioPage() {
         )}
       </div>
 
+      {/* Standardized Full-Width Animated Segmented Selector */}
+      <div className="relative grid grid-cols-2 p-1 rounded-xl bg-slate-200/75 border border-slate-200/80">
+        <div
+          aria-hidden="true"
+          className={`absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-lg bg-white shadow-xs transition-transform duration-300 ease-out ${
+            activeTab === "packages" ? "translate-x-full" : "translate-x-0"
+          }`}
+        />
+        <button
+          type="button"
+          onClick={() => setActiveTab("recipes")}
+          className={`cursor-pointer relative z-10 h-10 rounded-lg text-xs sm:text-sm font-semibold transition-colors duration-200 ${
+            activeTab === "recipes"
+              ? "text-slate-900"
+              : "text-slate-500 hover:text-slate-800"
+          }`}
+        >
+          Recetas ({recipes.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("packages")}
+          className={`cursor-pointer relative z-10 h-10 rounded-lg text-xs sm:text-sm font-semibold transition-colors duration-200 ${
+            activeTab === "packages"
+              ? "text-slate-900"
+              : "text-slate-500 hover:text-slate-800"
+          }`}
+        >
+          Paquetes
+        </button>
+      </div>
+
+      <div key={activeTab} className="animate-tab-enter">
       {activeTab === "packages" ? (
         <PackagesTab />
       ) : (
@@ -402,6 +409,7 @@ export default function RecetarioPage() {
           </div>
         </div>
       )}
+      </div>
 
       <RecipeFormModal
         isOpen={modalOpen}
