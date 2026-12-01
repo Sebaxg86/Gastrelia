@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useGastrelia } from "@/lib/store";
 import { useFloatingFilter } from "@/lib/floating-filter";
+import { useConfirm } from "@/lib/confirm-dialog";
 import {
   convertQuantityToBaseUnit,
   formatMXN,
@@ -41,6 +42,7 @@ export default function ComprasPage() {
   } = useGastrelia();
 
   const { setFilterConfig, setHideDock } = useFloatingFilter();
+  const confirm = useConfirm();
 
   const [tab, setTab] = useState<"list" | "suggested">("list");
   const [statusFilter, setStatusFilter] = useState<string>("all");
@@ -236,8 +238,16 @@ export default function ComprasPage() {
         {tab === "list" && purchasedCount > 0 && (
           <button
             type="button"
-            onClick={() => {
-              if (activeSeason) clearPurchasedShoppingItems(activeSeason.id);
+            onClick={async () => {
+              if (!activeSeason) return;
+              const ok = await confirm({
+                title: `¿Limpiar ${purchasedCount} comprados?`,
+                description:
+                  "Se quitarán de tu lista de compras los insumos ya marcados (tu inventario se conserva).",
+                confirmLabel: "Limpiar",
+                tone: "warning",
+              });
+              if (ok) clearPurchasedShoppingItems(activeSeason.id);
             }}
             className="cursor-pointer h-9 px-3.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-600 hover:bg-slate-50 hover:text-slate-900 active:scale-95 transition-all"
           >
@@ -542,9 +552,16 @@ export default function ComprasPage() {
               <div className="px-5 py-4 border-t border-slate-100 bg-slate-50/80 flex items-center justify-between gap-3 pb-safe">
                 <button
                   type="button"
-                  onClick={() => {
-                    deleteShoppingItem(activeRow.id);
-                    closeRowModal();
+                  onClick={async () => {
+                    const ok = await confirm({
+                      title: `¿Quitar "${activeIngredient?.name ?? "insumo"}"?`,
+                      description: "Se quitará este insumo de tu lista de compras.",
+                      confirmLabel: "Quitar",
+                    });
+                    if (ok) {
+                      deleteShoppingItem(activeRow.id);
+                      closeRowModal();
+                    }
                   }}
                   className="cursor-pointer h-11 px-3.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-rose-600 hover:bg-rose-50 hover:border-rose-200 active:scale-95 inline-flex items-center gap-1.5 shrink-0 transition-all"
                 >

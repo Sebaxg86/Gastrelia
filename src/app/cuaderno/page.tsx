@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from "react";
 import { Search, Plus, Pin, Trash2, Camera, X } from "lucide-react";
 import { useGastrelia } from "@/lib/store";
+import { useConfirm } from "@/lib/confirm-dialog";
 import { formatShortDate } from "@/types/gastrelia";
 
 export default function CuadernoPage() {
@@ -15,6 +16,7 @@ export default function CuadernoPage() {
     updateNote,
     deleteNote,
   } = useGastrelia();
+  const confirm = useConfirm();
 
   const [search, setSearch] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
@@ -144,8 +146,15 @@ export default function CuadernoPage() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => deleteNote(note.id)}
-                      className="h-7 w-7 rounded hover:bg-rose-50 text-slate-300 hover:text-rose-600 flex items-center justify-center"
+                      onClick={async () => {
+                        const ok = await confirm({
+                          title: `¿Eliminar nota "${note.title}"?`,
+                          description: "Esta nota se borrará de tu cuaderno.",
+                          confirmLabel: "Eliminar nota",
+                        });
+                        if (ok) deleteNote(note.id);
+                      }}
+                      className="cursor-pointer h-7 w-7 rounded hover:bg-rose-50 text-slate-300 hover:text-rose-600 flex items-center justify-center transition-all"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>

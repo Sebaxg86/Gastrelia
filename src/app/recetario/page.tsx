@@ -10,6 +10,7 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { useGastrelia } from "@/lib/store";
+import { useConfirm } from "@/lib/confirm-dialog";
 import {
   RECIPE_CATEGORIES,
   formatMXN,
@@ -21,6 +22,7 @@ import { PackagesTab } from "@/components/PackagesTab";
 
 export default function RecetarioPage() {
   const { recipes, deleteRecipe, getRecipeCostSummary } = useGastrelia();
+  const confirm = useConfirm();
 
   const [activeTab, setActiveTab] = useState<"recipes" | "packages">("recipes");
   const [search, setSearch] = useState("");
@@ -241,16 +243,16 @@ export default function RecetarioPage() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => {
-                        if (
-                          window.confirm(
-                            `¿Eliminar "${selectedRecipe.name}"?`
-                          )
-                        ) {
-                          deleteRecipe(selectedRecipe.id);
-                        }
+                      onClick={async () => {
+                        const ok = await confirm({
+                          title: `¿Eliminar "${selectedRecipe.name}"?`,
+                          description:
+                            "Se eliminará esta receta y sus ingredientes configurados.",
+                          confirmLabel: "Eliminar receta",
+                        });
+                        if (ok) deleteRecipe(selectedRecipe.id);
                       }}
-                      className="h-8 w-8 rounded-lg border border-slate-200 text-slate-400 hover:text-rose-600 flex items-center justify-center"
+                      className="cursor-pointer h-8 w-8 rounded-lg border border-slate-200 text-slate-400 hover:text-rose-600 hover:bg-rose-50 flex items-center justify-center transition-all"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>

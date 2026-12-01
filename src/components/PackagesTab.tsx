@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { Plus, Trash2, X, Edit3 } from "lucide-react";
 import { useGastrelia } from "@/lib/store";
+import { useConfirm } from "@/lib/confirm-dialog";
 import {
   formatMXN,
   type ChristmasPackage,
@@ -26,6 +27,7 @@ export function PackagesTab() {
     deletePackage,
     getPackageCostSummary,
   } = useGastrelia();
+  const confirm = useConfirm();
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<ChristmasPackage | null>(null);
@@ -190,12 +192,16 @@ export function PackagesTab() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => {
-                          if (window.confirm(`¿Eliminar "${pkg.name}"?`)) {
-                            deletePackage(pkg.id);
-                          }
+                        onClick={async () => {
+                          const ok = await confirm({
+                            title: `¿Eliminar "${pkg.name}"?`,
+                            description:
+                              "Este paquete dejará de estar disponible para nuevos pedidos.",
+                            confirmLabel: "Eliminar paquete",
+                          });
+                          if (ok) deletePackage(pkg.id);
                         }}
-                        className="h-7 w-7 rounded text-slate-400 hover:text-rose-600 inline-flex items-center justify-center"
+                        className="cursor-pointer h-7 w-7 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 inline-flex items-center justify-center transition-all"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>

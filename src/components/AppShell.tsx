@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { useGastrelia } from "@/lib/store";
 import { FloatingFilterProvider } from "@/lib/floating-filter";
+import { ConfirmDialogProvider } from "@/lib/confirm-dialog";
 import { FloatingActionHub } from "@/components/FloatingActionHub";
 
 interface NavItem {
@@ -71,6 +72,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <FloatingFilterProvider>
+    <ConfirmDialogProvider>
     <div className="min-h-dvh flex flex-col lg:flex-row bg-slate-50 text-slate-900">
       {/* ================= iPad Landscape / Desktop Sidebar ================= */}
       <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 bg-white border-r border-slate-200 z-30">
@@ -255,6 +257,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <FloatingActionHub />
     </div>
+    </ConfirmDialogProvider>
     </FloatingFilterProvider>
   );
 }

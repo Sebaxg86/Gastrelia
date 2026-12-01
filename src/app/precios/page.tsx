@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { useGastrelia } from "@/lib/store";
 import { useFloatingFilter } from "@/lib/floating-filter";
+import { useConfirm } from "@/lib/confirm-dialog";
 import {
   BASE_UNITS,
   INGREDIENT_CATEGORIES,
@@ -68,6 +69,7 @@ export default function PreciosPage() {
   } = useGastrelia();
 
   const { setFilterConfig, setHideDock } = useFloatingFilter();
+  const confirm = useConfirm();
 
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
@@ -776,7 +778,14 @@ export default function PreciosPage() {
                               </div>
                               <button
                                 type="button"
-                                onClick={() => deletePriceEntry(entry.id)}
+                                onClick={async () => {
+                                  const ok = await confirm({
+                                    title: "¿Eliminar este precio?",
+                                    description: `Se eliminará el registro de ${formatMXN(entry.unitPrice)} del historial.`,
+                                    confirmLabel: "Eliminar",
+                                  });
+                                  if (ok) deletePriceEntry(entry.id);
+                                }}
                                 aria-label="Eliminar registro"
                                 className="cursor-pointer h-8 w-8 rounded-lg text-slate-300 hover:text-rose-600 hover:bg-rose-50 active:scale-90 flex items-center justify-center transition-all"
                               >
@@ -799,12 +808,14 @@ export default function PreciosPage() {
                 <div className="px-5 py-4 border-t border-slate-100 bg-slate-50/80 flex items-center justify-between gap-3 shrink-0 pb-safe">
                   <button
                     type="button"
-                    onClick={() => {
-                      if (
-                        window.confirm(
-                          `¿Eliminar "${renderedIng.name}" y su historial?`
-                        )
-                      ) {
+                    onClick={async () => {
+                      const ok = await confirm({
+                        title: `¿Eliminar "${renderedIng.name}"?`,
+                        description:
+                          "Se eliminará este insumo junto con todo su historial de precios.",
+                        confirmLabel: "Eliminar insumo",
+                      });
+                      if (ok) {
                         deleteIngredient(renderedIng.id);
                         setSelectedId(null);
                       }

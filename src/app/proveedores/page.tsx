@@ -12,6 +12,7 @@ import {
   Edit3,
 } from "lucide-react";
 import { useGastrelia } from "@/lib/store";
+import { useConfirm } from "@/lib/confirm-dialog";
 import {
   SUPPLIER_CATEGORIES,
   buildWhatsAppUrl,
@@ -28,6 +29,7 @@ export default function ProveedoresPage() {
     updateSupplier,
     deleteSupplier,
   } = useGastrelia();
+  const confirm = useConfirm();
 
   const [search, setSearch] = useState("");
   const [catFilter, setCatFilter] = useState("all");
@@ -240,12 +242,16 @@ export default function ProveedoresPage() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => {
-                          if (window.confirm(`¿Eliminar "${sup.name}"?`)) {
-                            deleteSupplier(sup.id);
-                          }
+                        onClick={async () => {
+                          const ok = await confirm({
+                            title: `¿Eliminar "${sup.name}"?`,
+                            description:
+                              "Se eliminará este proveedor de tu directorio.",
+                            confirmLabel: "Eliminar proveedor",
+                          });
+                          if (ok) deleteSupplier(sup.id);
                         }}
-                        className="h-7 w-7 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 inline-flex items-center justify-center"
+                        className="cursor-pointer h-7 w-7 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 inline-flex items-center justify-center transition-all"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
